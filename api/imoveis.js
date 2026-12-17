@@ -2,12 +2,53 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+function obterConnectionString() {
+  const candidatas = [
+    process.env.NEON_IMOVEIS_POSTGRES_URL,
+    process.env.NEON_IMOVEIS_DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.DATABASE_URL
+  ];
+
+  const direta = candidatas.find((valor) => typeof valor === 'string' && valor.trim().length > 0);
+  if (direta) return direta.trim();
+
+  const chavePrefixada = Object.keys(process.env).find(
+    (chave) =>
+      chave.startsWith('NEON_IMOVEIS_') &&
+      (chave.endsWith('_POSTGRES_URL') || chave.endsWith('_DATABASE_URL')) &&
+      !chave.endsWith('_NO_SSL')
+  );
+
+  if (chavePrefixada && process.env[chavePrefixada]) {
+    return process.env[chavePrefixada].trim();
+  }
+
+  const chaveGenerica = Object.keys(process.env).find(
+    (chave) =>
+      (chave.endsWith('_POSTGRES_URL') || chave.endsWith('_DATABASE_URL')) &&
+      !chave.endsWith('_NO_SSL')
+  );
+
+  return chaveGenerica ? process.env[chaveGenerica].trim() : '';
+}
+
+const connectionString = obterConnectionString();
+
+const pool = connectionString
+  ? new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false }
+    })
+  : null;
 
 export default async function handler(req, res) {
+  if (!pool) {
+    return res.status(500).json({
+      error: 'Nenhuma variável de conexão PostgreSQL encontrada na Vercel.'
+    });
+  }
+
   try {
     if (req.method === 'GET') {
       const result = await pool.query(
@@ -75,6 +116,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Método não permitido.' });
   } catch (err) {
     console.error('Erro em /api/imoveis:', err);
-    return res.status(500).json({ error: 'Erro interno ao acessar o banco Neon.' });
+    return res.status(500).json({
+      error: `Erro no banco Neon: ${err.message}`
+    });
   }
 }
