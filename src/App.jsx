@@ -69,7 +69,6 @@ function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
 function App() {
   const nome = "Jaksciane Samanta";
   const whatsapp = "5564993215532";
-  const SENHA_ADMIN = "1234";
 
   const [imoveis, setImoveis] = useState(() => normalizarImoveis(imoveisIniciais));
   const [carregando, setCarregando] = useState(true);
@@ -78,9 +77,17 @@ function App() {
   const [fotoPerfil, setFotoPerfil] = useState('');
   const [filtro, setFiltro] = useState('Todos');
   const [isAdmin, setIsAdmin] = useState(false);
+
+  // Estados de autenticação e criação da senha própria no Neon
   const [mostrarLogin, setMostrarLogin] = useState(false);
+  const [jaCriouSenha, setJaCriouSenha] = useState(false);
+  const [etapaCriarSenha, setEtapaCriarSenha] = useState(false);
+  const [senhaInicialUsada, setSenhaInicialUsada] = useState('');
   const [senhaDigitada, setSenhaDigitada] = useState('');
+  const [novaSenha, setNovaSenha] = useState('');
+  const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
   const [erroLogin, setErroLogin] = useState('');
+  const [enviandoAuth, setEnviandoAuth] = useState(false);
 
   // Modal de carrossel do imóvel
   const [imovelSelecionado, setImovelSelecionado] = useState(null);
@@ -106,15 +113,15 @@ function App() {
     descricao: ''
   });
 
-  // Carrega imóveis e foto de perfil do Neon via API
   useEffect(() => {
     let ativo = true;
 
     async function carregarDados() {
       try {
-        const [resImoveis, resConfig] = await Promise.all([
+        const [resImoveis, resConfig, resAuth] = await Promise.all([
           fetch('/api/imoveis'),
-          fetch('/api/config')
+          fetch('/api/config'),
+          fetch('/api/auth')
         ]);
 
         if (resImoveis.ok) {
@@ -128,6 +135,13 @@ function App() {
           const dadosConfig = await resConfig.json();
           if (ativo && typeof dadosConfig?.fotoPerfil === 'string') {
             setFotoPerfil(dadosConfig.fotoPerfil);
+          }
+        }
+
+        if (resAuth.ok) {
+          const dadosAuth = await resAuth.json();
+          if (ativo) {
+            setJaCriouSenha(Boolean(dadosAuth?.jaCriouSenha));
           }
         }
       } catch (err) {
@@ -326,15 +340,117 @@ function App() {
     setFotosUpload((prev) => prev.filter((_, idx) => idx !== indexRemover));
   };
 
-  const fazerLogin = (e) => {
+  const abrirModalLogin = async () => {
+    setSenhaDigitada('');
+    setNovaSenha('');
+    setConfirmarNovaSenha('');
+    setSenhaInicialUsada('');
+    setErroLogin('');
+    setEtapaCriarSenha(false);
+    setMostrarLogin(true);
+
+    try {
+      const resp = await fetch('/api/auth');
+      if (resp.ok) {
+        const dados = await resp.json();
+        setJaCriouSenha(Boolean(dados?.jaCriouSenha));
+      }
+    } catch {
+      // Mantém estado atual em caso de falha momentânea
+    }
+  };
+
+  const fazerLogin = async (e) => {
     e.preventDefault();
-    if (senhaDigitada === SENHA_ADMIN) {
+    if (enviandoAuth) return;
+
+    setErroLogin('');
+    setEnviandoAuth(true);
+
+    try {
+      const resp = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          acao: 'login',
+          senha: senhaDigitada
+        })
+      });
+
+      const dados = await resp.json().catch(() => ({}));
+
+      if (!resp.ok) {
+        setErroLogin(dados.error || 'Senha incorreta.');
+        return;
+      }
+
+      if (dados.precisaCriarSenha) {
+        setSenhaInicialUsada(senhaDigitada);
+        setEtapaCriarSenha(true);
+        setNovaSenha('');
+        setConfirmarNovaSenha('');
+        setErroLogin('');
+        return;
+      }
+
       setIsAdmin(true);
       setMostrarLogin(false);
       setSenhaDigitada('');
       setErroLogin('');
-    } else {
-      setErroLogin('Senha incorreta.');
+    } catch {
+      setErroLogin('Erro de conexão ao verificar a senha.');
+    } finally {
+      setEnviandoAuth(false);
+    }
+  };
+
+  const salvarNovaSenha = async (e) => {
+    e.preventDefault();
+    if (enviandoAuth) return;
+
+    setErroLogin('');
+
+    if (novaSenha.trim().length < 4) {
+      setErroLogin('A nova senha deve ter pelo menos 4 caracteres.');
+      return;
+    }
+
+    if (novaSenha !== confirmarNovaSenha) {
+      setErroLogin('As senhas não conferem.');
+      return;
+    }
+
+    setEnviandoAuth(true);
+    try {
+      const resp = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          acao: 'criar_senha',
+          senha: senhaInicialUsada,
+          novaSenha: novaSenha.trim()
+        })
+      });
+
+      const dados = await resp.json().catch(() => ({}));
+
+      if (!resp.ok) {
+        setErroLogin(dados.error || 'Não foi possível criar a senha.');
+        return;
+      }
+
+      setJaCriouSenha(true);
+      setEtapaCriarSenha(false);
+      setSenhaInicialUsada('');
+      setSenhaDigitada('');
+      setNovaSenha('');
+      setConfirmarNovaSenha('');
+      setMostrarLogin(false);
+      setIsAdmin(true);
+    } catch {
+      setErroLogin('Erro de conexão ao salvar a nova senha.');
+    } finally {
+      setEnviandoAuth(false);
     }
   };
 
@@ -959,26 +1075,66 @@ function App() {
         </div>
       )}
 
-      {/* Modal de Login Admin */}
+      {/* Modal de Login / Criação de Senha Admin */}
       {mostrarLogin && (
         <div className="modal-overlay" onClick={() => setMostrarLogin(false)}>
           <div className="modal-login" onClick={(e) => e.stopPropagation()}>
             <button className="btn-fechar-modal" onClick={() => setMostrarLogin(false)}>
               <X size={20} />
             </button>
-            <h3>Acesso Restrito</h3>
-            <p>Digite a senha para gerenciar os imóveis.</p>
-            <form onSubmit={fazerLogin}>
-              <input
-                type="password"
-                placeholder="Senha"
-                value={senhaDigitada}
-                onChange={(e) => setSenhaDigitada(e.target.value)}
-                autoFocus
-              />
-              {erroLogin && <span className="erro-login">{erroLogin}</span>}
-              <button type="submit" className="btn-entrar">Entrar</button>
-            </form>
+
+            {!etapaCriarSenha ? (
+              <>
+                <h3>Acesso Restrito</h3>
+                <p>
+                  {jaCriouSenha
+                    ? 'Digite a senha que você criou para acessar o painel.'
+                    : 'Digite a senha inicial que você recebeu para criar sua senha.'}
+                </p>
+                <form onSubmit={fazerLogin}>
+                  <input
+                    type="password"
+                    placeholder={jaCriouSenha ? 'Sua senha' : 'Senha inicial'}
+                    value={senhaDigitada}
+                    onChange={(e) => setSenhaDigitada(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                  {erroLogin && <span className="erro-login">{erroLogin}</span>}
+                  <button type="submit" className="btn-entrar" disabled={enviandoAuth}>
+                    {enviandoAuth ? 'Verificando...' : 'Continuar'}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <h3>Crie sua senha</h3>
+                <p>
+                  Primeiro acesso confirmado! Crie a senha que você usará daqui para frente.
+                </p>
+                <form onSubmit={salvarNovaSenha}>
+                  <input
+                    type="password"
+                    placeholder="Crie uma nova senha (mín. 4 caracteres)"
+                    value={novaSenha}
+                    onChange={(e) => setNovaSenha(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                  <input
+                    type="password"
+                    placeholder="Repita a nova senha"
+                    value={confirmarNovaSenha}
+                    onChange={(e) => setConfirmarNovaSenha(e.target.value)}
+                    required
+                  />
+                  {erroLogin && <span className="erro-login">{erroLogin}</span>}
+                  <button type="submit" className="btn-entrar" disabled={enviandoAuth}>
+                    {enviandoAuth ? 'Salvando senha...' : 'Salvar senha e entrar'}
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -987,7 +1143,7 @@ function App() {
       <footer className="footer">
         <p>© {new Date().getFullYear()} {nome} — Todos os direitos reservados.</p>
         {!isAdmin && (
-          <button className="btn-link-admin" onClick={() => setMostrarLogin(true)}>
+          <button className="btn-link-admin" onClick={abrirModalLogin}>
             <Lock size={13} /> Área Admin
           </button>
         )}

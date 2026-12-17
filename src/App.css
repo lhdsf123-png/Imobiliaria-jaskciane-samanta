@@ -683,9 +683,14 @@ body {
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.btn-adicionar:hover {
+.btn-adicionar:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(180, 83, 9, 0.35);
+}
+
+.btn-adicionar:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .btn-excluir {
@@ -749,7 +754,7 @@ body {
   padding: 1.75rem 1.4rem;
   border-radius: 16px;
   width: 100%;
-  max-width: 360px;
+  max-width: 370px;
   position: relative;
   text-align: center;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28);
@@ -780,6 +785,7 @@ body {
   font-size: 0.9rem;
   color: #78716c;
   margin-bottom: 1.2rem;
+  line-height: 1.45;
 }
 
 .modal-login form {
@@ -811,6 +817,11 @@ body {
   border-radius: 8px;
   font-weight: bold;
   cursor: pointer;
+}
+
+.btn-entrar:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 /* Modal do Carrossel */

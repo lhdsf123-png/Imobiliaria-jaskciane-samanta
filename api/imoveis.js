@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { verificarTokenAdmin } from './auth.js';
 
 const { Pool } = pg;
 
@@ -42,6 +43,14 @@ const pool = connectionString
     })
   : null;
 
+async function autorizarAdmin(req) {
+  const consulta = await pool.query(
+    "SELECT valor FROM config_site WHERE chave = 'senha_admin_hash' LIMIT 1"
+  );
+  const hashSalvo = consulta.rows[0]?.valor || '';
+  return verificarTokenAdmin(req, hashSalvo);
+}
+
 export default async function handler(req, res) {
   if (!pool) {
     return res.status(500).json({
@@ -58,6 +67,11 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
+      const autorizado = await autorizarAdmin(req);
+      if (!autorizado) {
+        return res.status(401).json({ error: 'Acesso não autorizado. Faça login no Painel Admin.' });
+      }
+
       const {
         id,
         titulo,
@@ -103,6 +117,11 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
+      const autorizado = await autorizarAdmin(req);
+      if (!autorizado) {
+        return res.status(401).json({ error: 'Acesso não autorizado. Faça login no Painel Admin.' });
+      }
+
       const id = Number(req.query?.id || req.body?.id);
       if (!id) {
         return res.status(400).json({ error: 'ID do imóvel inválido.' });
