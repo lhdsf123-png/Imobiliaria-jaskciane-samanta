@@ -26,8 +26,11 @@ const FOTO_PADRAO =
   "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80";
 
 function normalizarImoveis(lista) {
-  return lista.map((item) => ({
+  return (lista || []).map((item) => ({
     ...item,
+    id: Number(item.id),
+    quartos: Number(item.quartos) || 0,
+    banheiros: Number(item.banheiros) || 0,
     imagens:
       Array.isArray(item.imagens) && item.imagens.length > 0
         ? item.imagens
@@ -35,7 +38,7 @@ function normalizarImoveis(lista) {
   }));
 }
 
-function comprimirImagem(arquivo, maxLargura = 900, qualidade = 0.72) {
+function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -68,24 +71,11 @@ function App() {
   const whatsapp = "5564993215532";
   const SENHA_ADMIN = "1234";
 
-  const [imoveis, setImoveis] = useState(() => {
-    const salvos = localStorage.getItem('imoveis_jaksciane_v3');
-    return normalizarImoveis(salvos ? JSON.parse(salvos) : imoveisIniciais);
-  });
+  const [imoveis, setImoveis] = useState(() => normalizarImoveis(imoveisIniciais));
+  const [carregando, setCarregando] = useState(true);
+  const [salvando, setSalvando] = useState(false);
 
-  const [fotoPerfil, setFotoPerfil] = useState(() => {
-    return localStorage.getItem('foto_perfil_jaksciane') || '';
-  });
-
-  const [posicaoPerfil, setPosicaoPerfil] = useState(() => {
-    try {
-      const salva = localStorage.getItem('posicao_perfil_jaksciane');
-      return salva ? JSON.parse(salva) : { x: 50, y: 50, zoom: 1 };
-    } catch {
-      return { x: 50, y: 50, zoom: 1 };
-    }
-  });
-
+  const [fotoPerfil, setFotoPerfil] = useState('');
   const [filtro, setFiltro] = useState('Todos');
   const [isAdmin, setIsAdmin] = useState(false);
   const [mostrarLogin, setMostrarLogin] = useState(false);
@@ -96,7 +86,7 @@ function App() {
   const [imovelSelecionado, setImovelSelecionado] = useState(null);
   const [indiceFoto, setIndiceFoto] = useState(0);
 
-  // Modal de compartilhar (fallback para PC / navegadores sem navigator.share)
+  // Modal de compartilhar
   const [imovelCompartilhar, setImovelCompartilhar] = useState(null);
   const [copiado, setCopiado] = useState(false);
 
@@ -116,33 +106,42 @@ function App() {
     descricao: ''
   });
 
+  // Carrega imóveis e foto de perfil do Neon via API
   useEffect(() => {
-    try {
-      localStorage.setItem('imoveis_jaksciane_v3', JSON.stringify(imoveis));
-    } catch (err) {
-      alert('O espaço do navegador encheu. Exclua algum imóvel antigo ou envie menos fotos.');
-    }
-  }, [imoveis]);
+    let ativo = true;
 
-  useEffect(() => {
-    try {
-      if (fotoPerfil) {
-        localStorage.setItem('foto_perfil_jaksciane', fotoPerfil);
-      } else {
-        localStorage.removeItem('foto_perfil_jaksciane');
+    async function carregarDados() {
+      try {
+        const [resImoveis, resConfig] = await Promise.all([
+          fetch('/api/imoveis'),
+          fetch('/api/config')
+        ]);
+
+        if (resImoveis.ok) {
+          const dadosImoveis = await resImoveis.json();
+          if (ativo && Array.isArray(dadosImoveis)) {
+            setImoveis(normalizarImoveis(dadosImoveis));
+          }
+        }
+
+        if (resConfig.ok) {
+          const dadosConfig = await resConfig.json();
+          if (ativo && typeof dadosConfig?.fotoPerfil === 'string') {
+            setFotoPerfil(dadosConfig.fotoPerfil);
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao carregar dados do Neon:', err);
+      } finally {
+        if (ativo) setCarregando(false);
       }
-    } catch (err) {
-      alert('Não foi possível salvar a foto de perfil por falta de espaço no navegador.');
     }
-  }, [fotoPerfil]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('posicao_perfil_jaksciane', JSON.stringify(posicaoPerfil));
-    } catch {
-      // Ignora erro de quota caso ocorra
-    }
-  }, [posicaoPerfil]);
+    carregarDados();
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const abrirGaleria = (imovel) => {
     setImovelSelecionado(imovel);
@@ -170,7 +169,6 @@ function App() {
     });
   };
 
-  // Navegação do carrossel pelo teclado (← → e Esc)
   useEffect(() => {
     if (!imovelSelecionado) return;
 
@@ -245,7 +243,7 @@ function App() {
             const arquivo = await converterImagemParaArquivo(fotos[i], i);
             arquivosFotos.push(arquivo);
           } catch {
-            // Ignora foto específica caso o servidor bloqueie leitura (CORS)
+            // Ignora foto caso bloqueie CORS
           }
         }
 
@@ -287,13 +285,28 @@ function App() {
     }
   };
 
+  const salvarFotoPerfilNoBanco = async (novaFoto) => {
+    setFotoPerfil(novaFoto);
+    try {
+      const resp = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fotoPerfil: novaFoto })
+      });
+      if (!resp.ok) {
+        alert('Não foi possível salvar a foto de perfil no banco Neon.');
+      }
+    } catch {
+      alert('Erro de conexão ao salvar a foto de perfil.');
+    }
+  };
+
   const handleSelecionarFotoPerfil = async (e) => {
     const arquivo = e.target.files?.[0];
     if (!arquivo) return;
 
-    const fotoComprimida = await comprimirImagem(arquivo, 400, 0.8);
-    setFotoPerfil(fotoComprimida);
-    setPosicaoPerfil({ x: 50, y: 50, zoom: 1 });
+    const fotoComprimida = await comprimirImagem(arquivo, 360, 0.75);
+    await salvarFotoPerfilNoBanco(fotoComprimida);
     e.target.value = '';
   };
 
@@ -325,8 +338,9 @@ function App() {
     }
   };
 
-  const adicionarImovel = (e) => {
+  const adicionarImovel = async (e) => {
     e.preventDefault();
+    if (salvando) return;
 
     const linksDigitados = linksFotosTexto
       .split('\n')
@@ -343,37 +357,65 @@ function App() {
       imagens: todasFotos.length > 0 ? todasFotos : [FOTO_PADRAO]
     };
 
-    setImoveis([item, ...imoveis]);
-    setNovoImovel({
-      titulo: '',
-      tipo: 'Casa',
-      negocio: 'Venda',
-      preco: '',
-      bairro: '',
-      quartos: 0,
-      banheiros: 0,
-      area: '',
-      descricao: ''
-    });
-    setLinksFotosTexto('');
-    setFotosUpload([]);
+    setSalvando(true);
+    try {
+      const resp = await fetch('/api/imoveis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item)
+      });
+
+      if (!resp.ok) {
+        const erro = await resp.json().catch(() => ({}));
+        alert(erro.error || 'Erro ao salvar o imóvel no banco Neon.');
+        return;
+      }
+
+      const salvo = await resp.json();
+      setImoveis((prev) => [normalizarImoveis([salvo])[0], ...prev]);
+      setNovoImovel({
+        titulo: '',
+        tipo: 'Casa',
+        negocio: 'Venda',
+        preco: '',
+        bairro: '',
+        quartos: 0,
+        banheiros: 0,
+        area: '',
+        descricao: ''
+      });
+      setLinksFotosTexto('');
+      setFotosUpload([]);
+    } catch {
+      alert('Erro de conexão ao salvar o imóvel no banco Neon.');
+    } finally {
+      setSalvando(false);
+    }
   };
 
-  const excluirImovel = (id) => {
-    if (window.confirm('Tem certeza que deseja excluir este imóvel?')) {
-      setImoveis(imoveis.filter((item) => item.id !== id));
+  const excluirImovel = async (id) => {
+    if (!window.confirm('Tem certeza que deseja excluir este imóvel?')) return;
+
+    try {
+      const resp = await fetch(`/api/imoveis?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+
+      if (!resp.ok) {
+        alert('Erro ao excluir o imóvel do banco Neon.');
+        return;
+      }
+
+      setImoveis((prev) => prev.filter((item) => item.id !== id));
       if (imovelSelecionado?.id === id) {
         fecharGaleria();
       }
       if (imovelCompartilhar?.id === id) {
         setImovelCompartilhar(null);
       }
+    } catch {
+      alert('Erro de conexão ao excluir o imóvel.');
     }
-  };
-
-  const estiloFotoPerfil = {
-    objectPosition: `${posicaoPerfil.x}% ${posicaoPerfil.y}%`,
-    transform: `scale(${posicaoPerfil.zoom})`
   };
 
   return (
@@ -386,7 +428,6 @@ function App() {
               src={fotoPerfil}
               alt={nome}
               className="avatar"
-              style={estiloFotoPerfil}
             />
           )}
           <h1>{nome}</h1>
@@ -416,113 +457,41 @@ function App() {
               </button>
             </div>
 
-            {/* Controle da foto de perfil — SOMENTE dentro do Admin */}
             <div className="perfil-admin-box">
-              <div className="perfil-admin-topo">
-                <div className="perfil-admin-info">
-                  {fotoPerfil ? (
-                    <img
-                      src={fotoPerfil}
-                      alt={nome}
-                      className="avatar-mini"
-                      style={estiloFotoPerfil}
-                    />
-                  ) : (
-                    <div className="avatar-vazio">Sem foto</div>
-                  )}
-                  <div>
-                    <strong>Foto de perfil</strong>
-                    <p>Opcional — aparece no topo do site</p>
-                  </div>
-                </div>
-
-                <div className="perfil-admin-acoes">
-                  <label className="btn-escolher-foto">
-                    <Camera size={15} />
-                    {fotoPerfil ? 'Trocar foto' : 'Adicionar foto'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleSelecionarFotoPerfil}
-                      hidden
-                    />
-                  </label>
-
-                  {fotoPerfil && (
-                    <button
-                      type="button"
-                      className="btn-remover-perfil"
-                      onClick={() => {
-                        setFotoPerfil('');
-                        setPosicaoPerfil({ x: 50, y: 50, zoom: 1 });
-                      }}
-                    >
-                      Remover
-                    </button>
-                  )}
+              <div className="perfil-admin-info">
+                {fotoPerfil ? (
+                  <img src={fotoPerfil} alt={nome} className="avatar-mini" />
+                ) : (
+                  <div className="avatar-vazio">Sem foto</div>
+                )}
+                <div>
+                  <strong>Foto de perfil</strong>
+                  <p>Opcional — centralizada automaticamente no topo do site</p>
                 </div>
               </div>
 
-              {fotoPerfil && (
-                <div className="ajuste-perfil-controles">
-                  <div className="controle-slider">
-                    <label htmlFor="slider-x">
-                      Horizontal: <strong>{posicaoPerfil.x}%</strong>
-                    </label>
-                    <input
-                      id="slider-x"
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={posicaoPerfil.x}
-                      onChange={(e) =>
-                        setPosicaoPerfil((prev) => ({ ...prev, x: Number(e.target.value) }))
-                      }
-                    />
-                  </div>
+              <div className="perfil-admin-acoes">
+                <label className="btn-escolher-foto">
+                  <Camera size={15} />
+                  {fotoPerfil ? 'Trocar foto' : 'Adicionar foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSelecionarFotoPerfil}
+                    hidden
+                  />
+                </label>
 
-                  <div className="controle-slider">
-                    <label htmlFor="slider-y">
-                      Vertical: <strong>{posicaoPerfil.y}%</strong>
-                    </label>
-                    <input
-                      id="slider-y"
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={posicaoPerfil.y}
-                      onChange={(e) =>
-                        setPosicaoPerfil((prev) => ({ ...prev, y: Number(e.target.value) }))
-                      }
-                    />
-                  </div>
-
-                  <div className="controle-slider">
-                    <label htmlFor="slider-zoom">
-                      Zoom: <strong>{posicaoPerfil.zoom.toFixed(1)}x</strong>
-                    </label>
-                    <input
-                      id="slider-zoom"
-                      type="range"
-                      min="1"
-                      max="1.8"
-                      step="0.1"
-                      value={posicaoPerfil.zoom}
-                      onChange={(e) =>
-                        setPosicaoPerfil((prev) => ({ ...prev, zoom: Number(e.target.value) }))
-                      }
-                    />
-                  </div>
-
+                {fotoPerfil && (
                   <button
                     type="button"
-                    className="btn-resetar-enquadramento"
-                    onClick={() => setPosicaoPerfil({ x: 50, y: 50, zoom: 1 })}
+                    className="btn-remover-perfil"
+                    onClick={() => salvarFotoPerfilNoBanco('')}
                   >
-                    Centralizar
+                    Remover
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             <form onSubmit={adicionarImovel} className="admin-form">
@@ -644,7 +613,6 @@ function App() {
                 </div>
               </div>
 
-              {/* Múltiplas fotos */}
               <div className="fotos-box">
                 <label htmlFor="campo-fotos-upload" className="label-fotos">
                   Fotos do imóvel (envie várias fotos ou cole links abaixo)
@@ -701,8 +669,8 @@ function App() {
                 />
               </div>
 
-              <button type="submit" className="btn-adicionar">
-                <Plus size={18} /> Publicar Imóvel
+              <button type="submit" className="btn-adicionar" disabled={salvando}>
+                <Plus size={18} /> {salvando ? 'Publicando...' : 'Publicar Imóvel'}
               </button>
             </form>
           </section>
@@ -722,83 +690,89 @@ function App() {
         </div>
 
         {/* Lista de Imóveis */}
-        <div className="grid-imoveis">
-          {imoveisFiltrados.map((imovel, index) => {
-            const fotos = imovel.imagens || [FOTO_PADRAO];
-            return (
-              <article
-                key={imovel.id}
-                className="card card-clicavel"
-                style={{ animationDelay: `${index * 0.06}s` }}
-                onClick={() => abrirGaleria(imovel)}
-              >
-                <div className="card-imagem" title="Clique para ver o carrossel de fotos">
-                  <img src={fotos[0]} alt={imovel.titulo} />
-                  <div className="card-imagem-overlay">
-                    <span>Ver fotos</span>
-                  </div>
-                  <span className="badge">{imovel.negocio}</span>
-                  <span className="contador-fotos">
-                    <Images size={13} /> {fotos.length} {fotos.length === 1 ? 'foto' : 'fotos'}
-                  </span>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      className="btn-excluir"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        excluirImovel(imovel.id);
-                      }}
-                      title="Excluir imóvel"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="card-body">
-                  <h2>{imovel.titulo}</h2>
-                  <p className="preco">{imovel.preco}</p>
-                  <p className="bairro">
-                    <MapPin size={15} /> {imovel.bairro}
-                  </p>
-
-                  <div className="detalhes">
-                    {imovel.quartos > 0 && (
-                      <span><Bed size={15} /> {imovel.quartos} qts</span>
+        {carregando ? (
+          <p style={{ textAlign: 'center', color: '#57534e', padding: '1.5rem' }}>
+            Carregando imóveis...
+          </p>
+        ) : (
+          <div className="grid-imoveis">
+            {imoveisFiltrados.map((imovel, index) => {
+              const fotos = imovel.imagens || [FOTO_PADRAO];
+              return (
+                <article
+                  key={imovel.id}
+                  className="card card-clicavel"
+                  style={{ animationDelay: `${index * 0.06}s` }}
+                  onClick={() => abrirGaleria(imovel)}
+                >
+                  <div className="card-imagem" title="Clique para ver o carrossel de fotos">
+                    <img src={fotos[0]} alt={imovel.titulo} />
+                    <div className="card-imagem-overlay">
+                      <span>Ver fotos</span>
+                    </div>
+                    <span className="badge">{imovel.negocio}</span>
+                    <span className="contador-fotos">
+                      <Images size={13} /> {fotos.length} {fotos.length === 1 ? 'foto' : 'fotos'}
+                    </span>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="btn-excluir"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          excluirImovel(imovel.id);
+                        }}
+                        title="Excluir imóvel"
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     )}
-                    {imovel.banheiros > 0 && (
-                      <span><Bath size={15} /> {imovel.banheiros} ban</span>
-                    )}
-                    <span><Maximize2 size={15} /> {imovel.area}</span>
                   </div>
 
-                  <p className="descricao">{imovel.descricao}</p>
+                  <div className="card-body">
+                    <h2>{imovel.titulo}</h2>
+                    <p className="preco">{imovel.preco}</p>
+                    <p className="bairro">
+                      <MapPin size={15} /> {imovel.bairro}
+                    </p>
 
-                  <div className="acoes-card">
-                    <a
-                      href={gerarLinkWhatsApp(imovel)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-card-whatsapp"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Phone size={16} /> Tenho interesse
-                    </a>
-                    <button
-                      type="button"
-                      className="btn-compartilhar"
-                      onClick={(e) => compartilharImovel(e, imovel)}
-                      title="Compartilhar imóvel"
-                    >
-                      <Share2 size={17} />
-                    </button>
+                    <div className="detalhes">
+                      {imovel.quartos > 0 && (
+                        <span><Bed size={15} /> {imovel.quartos} qts</span>
+                      )}
+                      {imovel.banheiros > 0 && (
+                        <span><Bath size={15} /> {imovel.banheiros} ban</span>
+                      )}
+                      <span><Maximize2 size={15} /> {imovel.area}</span>
+                    </div>
+
+                    <p className="descricao">{imovel.descricao}</p>
+
+                    <div className="acoes-card">
+                      <a
+                        href={gerarLinkWhatsApp(imovel)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-card-whatsapp"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Phone size={16} /> Tenho interesse
+                      </a>
+                      <button
+                        type="button"
+                        className="btn-compartilhar"
+                        onClick={(e) => compartilharImovel(e, imovel)}
+                        title="Compartilhar imóvel"
+                      >
+                        <Share2 size={17} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </main>
 
       {/* Modal de Carrossel de Imagens do Imóvel */}
@@ -930,7 +904,6 @@ function App() {
             <h3>Compartilhar imóvel</h3>
             <p className="subtexto-compartilhar">{imovelCompartilhar.titulo}</p>
 
-            {/* Fotos do imóvel */}
             <div className="compartilhar-fotos-grid">
               {(imovelCompartilhar.imagens || [FOTO_PADRAO]).map((foto, idx) => (
                 <div key={idx} className="compartilhar-foto-item">
@@ -946,7 +919,6 @@ function App() {
               ))}
             </div>
 
-            {/* Resumo das informações */}
             <pre className="resumo-compartilhar">
               {montarTextoCompartilhamento(imovelCompartilhar)}
             </pre>
