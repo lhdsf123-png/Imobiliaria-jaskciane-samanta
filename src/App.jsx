@@ -40,30 +40,70 @@ function normalizarImoveis(lista) {
 
 function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
   return new Promise((resolve, reject) => {
+    const tipoArquivo = (arquivo?.type || '').toLowerCase();
+    const nomeArquivo = (arquivo?.name || '').toLowerCase();
+
+    if (
+      tipoArquivo.includes('heic') ||
+      tipoArquivo.includes('heif') ||
+      nomeArquivo.endsWith('.heic') ||
+      nomeArquivo.endsWith('.heif')
+    ) {
+      reject(
+        new Error(
+          'Formato HEIC/HEIF do celular não suportado pelo navegador. Converta para JPG/PNG ou use outro arquivo.'
+        )
+      );
+      return;
+    }
+
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Não foi possível ler a imagem selecionada.'));
+    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo de imagem.'));
     reader.onload = (event) => {
+      const resultadoLeitura = event.target?.result;
+      if (!resultadoLeitura) {
+        reject(new Error('Arquivo de imagem vazio.'));
+        return;
+      }
+
       const img = new Image();
-      img.onerror = () => reject(new Error('Formato de imagem inválido ou corrompido.'));
+      img.onerror = () =>
+        reject(
+          new Error('O navegador não conseguiu abrir esta foto. Tente outra imagem JPG ou PNG.')
+        );
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
+        try {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
 
-        if (width > maxLargura) {
-          height = Math.round((height * maxLargura) / width);
-          width = maxLargura;
+          if (!width || !height) {
+            reject(new Error('Imagem sem dimensões válidas.'));
+            return;
+          }
+
+          if (width > maxLargura) {
+            height = Math.round((height * maxLargura) / width);
+            width = maxLargura;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          resolve(canvas.toDataURL('image/jpeg', qualidade));
+        } catch (err) {
+          reject(err);
         }
-
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        resolve(canvas.toDataURL('image/jpeg', qualidade));
       };
-      img.src = event.target.result;
+
+      img.src = resultadoLeitura;
     };
+
     reader.readAsDataURL(arquivo);
   });
 }
@@ -655,7 +695,7 @@ function App() {
                   {fotoPerfil ? 'Trocar foto' : 'Adicionar foto'}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/*"
                     onChange={handleSelecionarFotoPerfil}
                     hidden
                   />
@@ -799,7 +839,7 @@ function App() {
                 <input
                   id="campo-fotos-upload"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/*"
                   multiple
                   onChange={handleSelecionarArquivos}
                 />
