@@ -51,7 +51,7 @@ const TOKEN_SECRET =
     .digest('hex');
 
 export function criarTokenAdmin(hashSalvo = '') {
-  const exp = Date.now() + 1000 * 60 * 60 * 24; // 24 horas
+  const exp = Date.now() + 1000 * 60 * 60 * 24;
   const assinaturaVersao = crypto
     .createHash('sha256')
     .update(`${hashSalvo || 'sem-senha'}:${TOKEN_SECRET}`)
