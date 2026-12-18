@@ -17,7 +17,8 @@ import {
   Camera,
   Share2,
   Copy,
-  Check
+  Check,
+  Search
 } from 'lucide-react';
 import { imoveis as imoveisIniciais } from './data/imoveis';
 import './App.css';
@@ -36,6 +37,14 @@ function normalizarImoveis(lista) {
         ? item.imagens
         : [item.imagem || FOTO_PADRAO]
   }));
+}
+
+function normalizarTexto(texto) {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 function extrairValorNumerico(texto) {
@@ -134,7 +143,11 @@ function App() {
   const [salvando, setSalvando] = useState(false);
 
   const [fotoPerfil, setFotoPerfil] = useState('');
+  const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('Todos');
+  const [filtroBairro, setFiltroBairro] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('Todos');
+  const [filtroQuartos, setFiltroQuartos] = useState('0');
   const [valorMin, setValorMin] = useState('');
   const [valorMax, setValorMax] = useState('');
   const [tokenAdmin, setTokenAdmin] = useState(() => sessionStorage.getItem('token_admin') || '');
@@ -280,12 +293,38 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [imovelSelecionado]);
 
+  const bairrosDisponiveis = Array.from(
+    new Set(imoveis.map((item) => (item.bairro || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  const termoBusca = normalizarTexto(busca);
+  const bairroBusca = normalizarTexto(filtroBairro);
   const minNum = valorMin.trim() ? extrairValorNumerico(valorMin) : null;
   const maxNum = valorMax.trim() ? extrairValorNumerico(valorMax) : null;
+  const quartosMin = Number(filtroQuartos) || 0;
 
   const imoveisFiltrados = imoveis.filter((imovel) => {
     const passouNegocio = filtro === 'Todos' || imovel.negocio === filtro;
     if (!passouNegocio) return false;
+
+    const passouTipo = filtroTipo === 'Todos' || imovel.tipo === filtroTipo;
+    if (!passouTipo) return false;
+
+    if (termoBusca) {
+      const textoCompleto = normalizarTexto(
+        `${imovel.titulo} ${imovel.bairro} ${imovel.descricao} ${imovel.tipo} ${imovel.negocio}`
+      );
+      if (!textoCompleto.includes(termoBusca)) return false;
+    }
+
+    if (bairroBusca) {
+      const bairroImovel = normalizarTexto(imovel.bairro);
+      if (!bairroImovel.includes(bairroBusca)) return false;
+    }
+
+    if (quartosMin > 0 && (Number(imovel.quartos) || 0) < quartosMin) {
+      return false;
+    }
 
     const precoImovel = extrairValorNumerico(imovel.preco);
 
@@ -300,7 +339,20 @@ function App() {
     return true;
   });
 
-  const limparFiltrosValor = () => {
+  const haFiltrosAtivos = Boolean(
+    busca.trim() ||
+    filtroBairro.trim() ||
+    filtroTipo !== 'Todos' ||
+    quartosMin > 0 ||
+    valorMin.trim() ||
+    valorMax.trim()
+  );
+
+  const limparFiltrosPesquisa = () => {
+    setBusca('');
+    setFiltroBairro('');
+    setFiltroTipo('Todos');
+    setFiltroQuartos('0');
     setValorMin('');
     setValorMax('');
   };
@@ -947,40 +999,111 @@ function App() {
           ))}
         </div>
 
-        {/* Filtro de Valor Mínimo e Máximo */}
-        <div className="filtro-valor-box">
-          <div className="filtro-valor-campo">
-            <label htmlFor="filtro-min">Valor mínimo (R$)</label>
+        {/* Barra de Pesquisa e Filtros Detalhados */}
+        <div className="filtro-pesquisa-box">
+          <div className="barra-pesquisa-topo">
+            <Search size={18} className="icone-pesquisa" />
             <input
-              id="filtro-min"
               type="text"
-              inputMode="numeric"
-              placeholder="Ex: 150.000"
-              value={valorMin}
-              onChange={(e) => setValorMin(e.target.value)}
+              placeholder="Pesquisar por título, bairro, descrição ou tipo..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
             />
+            {busca && (
+              <button
+                type="button"
+                className="btn-limpar-busca"
+                onClick={() => setBusca('')}
+                title="Limpar pesquisa"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
 
-          <div className="filtro-valor-campo">
-            <label htmlFor="filtro-max">Valor máximo (R$)</label>
-            <input
-              id="filtro-max"
-              type="text"
-              inputMode="numeric"
-              placeholder="Ex: 400.000"
-              value={valorMax}
-              onChange={(e) => setValorMax(e.target.value)}
-            />
+          <div className="filtro-pesquisa-grid">
+            <div className="filtro-campo">
+              <label htmlFor="filtro-bairro">Bairro</label>
+              <input
+                id="filtro-bairro"
+                type="text"
+                list="lista-bairros"
+                placeholder="Ex: Centro, Turista..."
+                value={filtroBairro}
+                onChange={(e) => setFiltroBairro(e.target.value)}
+              />
+              <datalist id="lista-bairros">
+                {bairrosDisponiveis.map((bairro) => (
+                  <option key={bairro} value={bairro} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-tipo">Tipo de imóvel</label>
+              <select
+                id="filtro-tipo"
+                value={filtroTipo}
+                onChange={(e) => setFiltroTipo(e.target.value)}
+              >
+                <option value="Todos">Todos os tipos</option>
+                <option value="Casa">Casa</option>
+                <option value="Apartamento">Apartamento</option>
+                <option value="Terreno">Terreno</option>
+                <option value="Comercial">Comercial</option>
+              </select>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-quartos">Quartos (mínimo)</label>
+              <select
+                id="filtro-quartos"
+                value={filtroQuartos}
+                onChange={(e) => setFiltroQuartos(e.target.value)}
+              >
+                <option value="0">Qualquer quantidade</option>
+                <option value="1">1+ quarto</option>
+                <option value="2">2+ quartos</option>
+                <option value="3">3+ quartos</option>
+                <option value="4">4+ quartos</option>
+              </select>
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-min">Valor mínimo (R$)</label>
+              <input
+                id="filtro-min"
+                type="text"
+                inputMode="numeric"
+                placeholder="Ex: 150.000"
+                value={valorMin}
+                onChange={(e) => setValorMin(e.target.value)}
+              />
+            </div>
+
+            <div className="filtro-campo">
+              <label htmlFor="filtro-max">Valor máximo (R$)</label>
+              <input
+                id="filtro-max"
+                type="text"
+                inputMode="numeric"
+                placeholder="Ex: 400.000"
+                value={valorMax}
+                onChange={(e) => setValorMax(e.target.value)}
+              />
+            </div>
           </div>
 
-          {(valorMin || valorMax) && (
-            <button
-              type="button"
-              className="btn-limpar-filtro"
-              onClick={limparFiltrosValor}
-            >
-              Limpar
-            </button>
+          {haFiltrosAtivos && (
+            <div className="filtro-acoes">
+              <button
+                type="button"
+                className="btn-limpar-filtro"
+                onClick={limparFiltrosPesquisa}
+              >
+                Limpar filtros
+              </button>
+            </div>
           )}
         </div>
 
@@ -991,7 +1114,7 @@ function App() {
           </p>
         ) : imoveisFiltrados.length === 0 ? (
           <p className="sem-resultados">
-            Nenhum imóvel encontrado nessa faixa de valor.
+            Nenhum imóvel encontrado com os filtros selecionados.
           </p>
         ) : (
           <div className="grid-imoveis">
