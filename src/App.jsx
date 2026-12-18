@@ -39,10 +39,12 @@ function normalizarImoveis(lista) {
 }
 
 function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem selecionada.'));
     reader.onload = (event) => {
       const img = new Image();
+      img.onerror = () => reject(new Error('Formato de imagem inválido ou corrompido.'));
       img.onload = () => {
         const canvas = document.createElement('canvas');
         let { width, height } = img;
@@ -76,7 +78,8 @@ function App() {
 
   const [fotoPerfil, setFotoPerfil] = useState('');
   const [filtro, setFiltro] = useState('Todos');
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [tokenAdmin, setTokenAdmin] = useState(() => sessionStorage.getItem('token_admin') || '');
+  const [isAdmin, setIsAdmin] = useState(() => Boolean(sessionStorage.getItem('token_admin')));
 
   // Estados de autenticação e criação da senha própria no Neon
   const [mostrarLogin, setMostrarLogin] = useState(false);
@@ -113,15 +116,30 @@ function App() {
     descricao: ''
   });
 
+  const salvarSessaoAdmin = (token) => {
+    if (token) {
+      setTokenAdmin(token);
+      setIsAdmin(true);
+      sessionStorage.setItem('token_admin', token);
+    } else {
+      setTokenAdmin('');
+      setIsAdmin(false);
+      sessionStorage.removeItem('token_admin');
+    }
+  };
+
   useEffect(() => {
     let ativo = true;
 
     async function carregarDados() {
       try {
+        const tokenAtual = sessionStorage.getItem('token_admin') || '';
         const [resImoveis, resConfig, resAuth] = await Promise.all([
           fetch('/api/imoveis'),
           fetch('/api/config'),
-          fetch('/api/auth')
+          fetch('/api/auth', {
+            headers: tokenAtual ? { Authorization: `Bearer ${tokenAtual}` } : {}
+          })
         ]);
 
         if (resImoveis.ok) {
@@ -142,6 +160,9 @@ function App() {
           const dadosAuth = await resAuth.json();
           if (ativo) {
             setJaCriouSenha(Boolean(dadosAuth?.jaCriouSenha));
+            if (tokenAtual && !dadosAuth?.autenticado) {
+              salvarSessaoAdmin('');
+            }
           }
         }
       } catch (err) {
@@ -300,18 +321,33 @@ function App() {
   };
 
   const salvarFotoPerfilNoBanco = async (novaFoto) => {
+    const fotoAnterior = fotoPerfil;
     setFotoPerfil(novaFoto);
+
     try {
       const resp = await fetch('/api/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tokenAdmin ? { Authorization: `Bearer ${tokenAdmin}` } : {})
+        },
         body: JSON.stringify({ fotoPerfil: novaFoto })
       });
+
+      const dados = await resp.json().catch(() => ({}));
+
       if (!resp.ok) {
-        alert('Não foi possível salvar a foto de perfil no banco Neon.');
+        setFotoPerfil(fotoAnterior);
+        if (resp.status === 401) {
+          salvarSessaoAdmin('');
+          alert('Sua sessão expirou ou não foi autorizada. Entre novamente no Painel Admin.');
+        } else {
+          alert(dados.error || `Erro HTTP ${resp.status} ao salvar a foto de perfil no banco.`);
+        }
       }
-    } catch {
-      alert('Erro de conexão ao salvar a foto de perfil.');
+    } catch (err) {
+      setFotoPerfil(fotoAnterior);
+      alert(`Erro de conexão ao salvar a foto de perfil: ${err.message}`);
     }
   };
 
@@ -319,21 +355,30 @@ function App() {
     const arquivo = e.target.files?.[0];
     if (!arquivo) return;
 
-    const fotoComprimida = await comprimirImagem(arquivo, 360, 0.75);
-    await salvarFotoPerfilNoBanco(fotoComprimida);
-    e.target.value = '';
+    try {
+      const fotoComprimida = await comprimirImagem(arquivo, 280, 0.6);
+      await salvarFotoPerfilNoBanco(fotoComprimida);
+    } catch (err) {
+      alert(err.message || 'Erro ao processar a foto selecionada.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSelecionarArquivos = async (e) => {
     const arquivos = Array.from(e.target.files || []);
     if (arquivos.length === 0) return;
 
-    const fotosComprimidas = await Promise.all(
-      arquivos.map((arquivo) => comprimirImagem(arquivo))
-    );
-
-    setFotosUpload((prev) => [...prev, ...fotosComprimidas]);
-    e.target.value = '';
+    try {
+      const fotosComprimidas = await Promise.all(
+        arquivos.map((arquivo) => comprimirImagem(arquivo, 800, 0.68))
+      );
+      setFotosUpload((prev) => [...prev, ...fotosComprimidas]);
+    } catch (err) {
+      alert(err.message || 'Erro ao processar uma das fotos.');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const removerFotoUpload = (indexRemover) => {
@@ -393,7 +438,7 @@ function App() {
         return;
       }
 
-      setIsAdmin(true);
+      salvarSessaoAdmin(dados.token || '');
       setMostrarLogin(false);
       setSenhaDigitada('');
       setErroLogin('');
@@ -446,7 +491,7 @@ function App() {
       setNovaSenha('');
       setConfirmarNovaSenha('');
       setMostrarLogin(false);
-      setIsAdmin(true);
+      salvarSessaoAdmin(dados.token || '');
     } catch {
       setErroLogin('Erro de conexão ao salvar a nova senha.');
     } finally {
@@ -477,18 +522,26 @@ function App() {
     try {
       const resp = await fetch('/api/imoveis', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tokenAdmin ? { Authorization: `Bearer ${tokenAdmin}` } : {})
+        },
         body: JSON.stringify(item)
       });
 
+      const dados = await resp.json().catch(() => ({}));
+
       if (!resp.ok) {
-        const erro = await resp.json().catch(() => ({}));
-        alert(erro.error || 'Erro ao salvar o imóvel no banco Neon.');
+        if (resp.status === 401) {
+          salvarSessaoAdmin('');
+          alert('Sua sessão expirou. Faça login novamente no Painel Admin.');
+        } else {
+          alert(dados.error || 'Erro ao salvar o imóvel no banco Neon.');
+        }
         return;
       }
 
-      const salvo = await resp.json();
-      setImoveis((prev) => [normalizarImoveis([salvo])[0], ...prev]);
+      setImoveis((prev) => [normalizarImoveis([dados])[0], ...prev]);
       setNovoImovel({
         titulo: '',
         tipo: 'Casa',
@@ -502,8 +555,8 @@ function App() {
       });
       setLinksFotosTexto('');
       setFotosUpload([]);
-    } catch {
-      alert('Erro de conexão ao salvar o imóvel no banco Neon.');
+    } catch (err) {
+      alert(`Erro de conexão ao salvar o imóvel: ${err.message}`);
     } finally {
       setSalvando(false);
     }
@@ -514,11 +567,21 @@ function App() {
 
     try {
       const resp = await fetch(`/api/imoveis?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: {
+          ...(tokenAdmin ? { Authorization: `Bearer ${tokenAdmin}` } : {})
+        }
       });
 
+      const dados = await resp.json().catch(() => ({}));
+
       if (!resp.ok) {
-        alert('Erro ao excluir o imóvel do banco Neon.');
+        if (resp.status === 401) {
+          salvarSessaoAdmin('');
+          alert('Sua sessão expirou. Faça login novamente no Painel Admin.');
+        } else {
+          alert(dados.error || 'Erro ao excluir o imóvel do banco Neon.');
+        }
         return;
       }
 
@@ -529,8 +592,8 @@ function App() {
       if (imovelCompartilhar?.id === id) {
         setImovelCompartilhar(null);
       }
-    } catch {
-      alert('Erro de conexão ao excluir o imóvel.');
+    } catch (err) {
+      alert(`Erro de conexão ao excluir o imóvel: ${err.message}`);
     }
   };
 
@@ -568,7 +631,7 @@ function App() {
           <section className="admin-panel animar-entrada">
             <div className="admin-header">
               <h2><Lock size={20} /> Painel Admin — Cadastrar Imóvel</h2>
-              <button className="btn-sair" onClick={() => setIsAdmin(false)}>
+              <button className="btn-sair" onClick={() => salvarSessaoAdmin('')}>
                 <LogOut size={16} /> Sair
               </button>
             </div>
