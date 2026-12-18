@@ -38,6 +38,23 @@ function normalizarImoveis(lista) {
   }));
 }
 
+function extrairValorNumerico(texto) {
+  if (typeof texto === 'number') return texto;
+  if (!texto) return NaN;
+
+  let limpo = String(texto).replace(/[^\d.,]/g, '');
+  if (!limpo) return NaN;
+
+  if (limpo.includes(',')) {
+    limpo = limpo.replace(/\./g, '').replace(',', '.');
+  } else {
+    limpo = limpo.replace(/\./g, '');
+  }
+
+  const numero = Number(limpo);
+  return Number.isFinite(numero) ? numero : NaN;
+}
+
 function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
   return new Promise((resolve, reject) => {
     const tipoArquivo = (arquivo?.type || '').toLowerCase();
@@ -118,6 +135,8 @@ function App() {
 
   const [fotoPerfil, setFotoPerfil] = useState('');
   const [filtro, setFiltro] = useState('Todos');
+  const [valorMin, setValorMin] = useState('');
+  const [valorMax, setValorMax] = useState('');
   const [tokenAdmin, setTokenAdmin] = useState(() => sessionStorage.getItem('token_admin') || '');
   const [isAdmin, setIsAdmin] = useState(() => Boolean(sessionStorage.getItem('token_admin')));
 
@@ -261,10 +280,30 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [imovelSelecionado]);
 
+  const minNum = valorMin.trim() ? extrairValorNumerico(valorMin) : null;
+  const maxNum = valorMax.trim() ? extrairValorNumerico(valorMax) : null;
+
   const imoveisFiltrados = imoveis.filter((imovel) => {
-    if (filtro === 'Todos') return true;
-    return imovel.negocio === filtro;
+    const passouNegocio = filtro === 'Todos' || imovel.negocio === filtro;
+    if (!passouNegocio) return false;
+
+    const precoImovel = extrairValorNumerico(imovel.preco);
+
+    if (minNum !== null && !Number.isNaN(minNum)) {
+      if (Number.isNaN(precoImovel) || precoImovel < minNum) return false;
+    }
+
+    if (maxNum !== null && !Number.isNaN(maxNum)) {
+      if (Number.isNaN(precoImovel) || precoImovel > maxNum) return false;
+    }
+
+    return true;
   });
+
+  const limparFiltrosValor = () => {
+    setValorMin('');
+    setValorMax('');
+  };
 
   const gerarLinkWhatsApp = (imovel) => {
     const mensagem = imovel
@@ -895,7 +934,7 @@ function App() {
           </section>
         )}
 
-        {/* Filtros */}
+        {/* Filtros de Negócio */}
         <div className="filtros">
           {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
             <button
@@ -908,10 +947,51 @@ function App() {
           ))}
         </div>
 
+        {/* Filtro de Valor Mínimo e Máximo */}
+        <div className="filtro-valor-box">
+          <div className="filtro-valor-campo">
+            <label htmlFor="filtro-min">Valor mínimo (R$)</label>
+            <input
+              id="filtro-min"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ex: 150.000"
+              value={valorMin}
+              onChange={(e) => setValorMin(e.target.value)}
+            />
+          </div>
+
+          <div className="filtro-valor-campo">
+            <label htmlFor="filtro-max">Valor máximo (R$)</label>
+            <input
+              id="filtro-max"
+              type="text"
+              inputMode="numeric"
+              placeholder="Ex: 400.000"
+              value={valorMax}
+              onChange={(e) => setValorMax(e.target.value)}
+            />
+          </div>
+
+          {(valorMin || valorMax) && (
+            <button
+              type="button"
+              className="btn-limpar-filtro"
+              onClick={limparFiltrosValor}
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+
         {/* Lista de Imóveis */}
         {carregando ? (
           <p style={{ textAlign: 'center', color: '#57534e', padding: '1.5rem' }}>
             Carregando imóveis...
+          </p>
+        ) : imoveisFiltrados.length === 0 ? (
+          <p className="sem-resultados">
+            Nenhum imóvel encontrado nessa faixa de valor.
           </p>
         ) : (
           <div className="grid-imoveis">
