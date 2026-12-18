@@ -201,6 +201,81 @@ body {
   box-shadow: 0 8px 20px rgba(41, 37, 36, 0.2);
 }
 
+/* Filtro de Valor Mínimo e Máximo */
+.filtro-valor-box {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 0.85rem;
+  max-width: 680px;
+  margin: -1rem auto 2rem;
+  padding: 1rem 1.15rem;
+  background: rgba(255, 253, 249, 0.92);
+  border: 1px solid #dfd3be;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(41, 37, 36, 0.06);
+}
+
+.filtro-valor-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 170px;
+}
+
+.filtro-valor-campo label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #44403c;
+}
+
+.filtro-valor-campo input {
+  padding: 0.65rem 0.8rem;
+  min-height: 42px;
+  border: 1px solid #dfd5c5;
+  border-radius: 10px;
+  background: #fffefb;
+  color: #1c1917;
+  font-size: 16px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.filtro-valor-campo input:focus {
+  outline: none;
+  border-color: #b45309;
+  box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.14);
+}
+
+.btn-limpar-filtro {
+  padding: 0.65rem 1.1rem;
+  min-height: 42px;
+  border: 1px solid #dfd3be;
+  background: #faf7f2;
+  color: #57534e;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-limpar-filtro:hover {
+  background: #efe6d5;
+  color: #1c1917;
+}
+
+.sem-resultados {
+  text-align: center;
+  color: #57534e;
+  background: rgba(255, 253, 249, 0.88);
+  border: 1px dashed #c8b9a0;
+  border-radius: 12px;
+  padding: 1.5rem 1rem;
+  font-weight: 600;
+}
+
 /* Grid e Cards */
 .grid-imoveis {
   display: grid;
@@ -1138,6 +1213,19 @@ body {
 
   .hero h1 {
     font-size: 1.7rem;
+  }
+
+  .filtro-valor-box {
+    margin-top: -0.75rem;
+    padding: 0.9rem;
+  }
+
+  .filtro-valor-campo {
+    min-width: 100%;
+  }
+
+  .btn-limpar-filtro {
+    width: 100%;
   }
 
   .form-row {
