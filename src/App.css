@@ -170,7 +170,7 @@ body {
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .btn-filtro {
@@ -201,37 +201,89 @@ body {
   box-shadow: 0 8px 20px rgba(41, 37, 36, 0.2);
 }
 
-/* Filtro de Valor Mínimo e Máximo */
-.filtro-valor-box {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 0.85rem;
-  max-width: 680px;
-  margin: -1rem auto 2rem;
-  padding: 1rem 1.15rem;
+/* Barra de Pesquisa e Filtros Detalhados */
+.filtro-pesquisa-box {
+  margin-bottom: 2rem;
+  padding: 1.15rem;
   background: rgba(255, 253, 249, 0.92);
   border: 1px solid #dfd3be;
-  border-radius: 14px;
-  box-shadow: 0 6px 18px rgba(41, 37, 36, 0.06);
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(41, 37, 36, 0.07);
 }
 
-.filtro-valor-campo {
+.barra-pesquisa-topo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.95rem;
+}
+
+.icone-pesquisa {
+  position: absolute;
+  left: 14px;
+  color: #78716c;
+  pointer-events: none;
+}
+
+.barra-pesquisa-topo input {
+  width: 100%;
+  padding: 0.78rem 2.7rem 0.78rem 2.7rem;
+  min-height: 46px;
+  border: 1px solid #dfd5c5;
+  border-radius: 12px;
+  background: #fffefb;
+  color: #1c1917;
+  font-size: 16px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.barra-pesquisa-topo input:focus {
+  outline: none;
+  border-color: #b45309;
+  box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.14);
+}
+
+.btn-limpar-busca {
+  position: absolute;
+  right: 10px;
+  background: #efe6d5;
+  color: #57534e;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.btn-limpar-busca:hover {
+  background: #dfd3be;
+  color: #1c1917;
+}
+
+.filtro-pesquisa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.85rem;
+}
+
+.filtro-campo {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  flex: 1;
-  min-width: 170px;
 }
 
-.filtro-valor-campo label {
+.filtro-campo label {
   font-size: 0.8rem;
   font-weight: 700;
   color: #44403c;
 }
 
-.filtro-valor-campo input {
+.filtro-campo input,
+.filtro-campo select {
   padding: 0.65rem 0.8rem;
   min-height: 42px;
   border: 1px solid #dfd5c5;
@@ -239,24 +291,32 @@ body {
   background: #fffefb;
   color: #1c1917;
   font-size: 16px;
+  width: 100%;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.filtro-valor-campo input:focus {
+.filtro-campo input:focus,
+.filtro-campo select:focus {
   outline: none;
   border-color: #b45309;
   box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.14);
 }
 
+.filtro-acoes {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.9rem;
+}
+
 .btn-limpar-filtro {
-  padding: 0.65rem 1.1rem;
-  min-height: 42px;
+  padding: 0.6rem 1.15rem;
+  min-height: 40px;
   border: 1px solid #dfd3be;
   background: #faf7f2;
   color: #57534e;
   border-radius: 10px;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1215,13 +1275,12 @@ body {
     font-size: 1.7rem;
   }
 
-  .filtro-valor-box {
-    margin-top: -0.75rem;
+  .filtro-pesquisa-box {
     padding: 0.9rem;
   }
 
-  .filtro-valor-campo {
-    min-width: 100%;
+  .filtro-pesquisa-grid {
+    grid-template-columns: 1fr;
   }
 
   .btn-limpar-filtro {
