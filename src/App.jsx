@@ -737,7 +737,7 @@ function App() {
 
   return (
     <div className="container">
-      {/* Barra superior fixa com o nome do site e botão dos 3 riscos */}
+      {/* Barra superior fixa com logo em arte e botão dos 3 riscos */}
       <nav className="topbar">
         <div className="topbar-inner">
           <button
@@ -753,7 +753,51 @@ function App() {
             )}
           </button>
 
-          <span className="topbar-marca">{nomeMarcaTopo}</span>
+          <div className="art-logo-jaksciane" aria-label={nomeMarcaTopo}>
+            <svg viewBox="0 0 540 120" className="art-svg" role="img">
+              <defs>
+                <linearGradient id="ouroGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="50%" stopColor="#eab308" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M28 62 L72 22 L116 62 M40 54 L40 98 L104 98 L104 54"
+                fill="none"
+                stroke="url(#ouroGrad)"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="72" cy="70" r="9" fill="none" stroke="#eab308" strokeWidth="2.5" />
+              <line x1="72" y1="79" x2="72" y2="96" stroke="#eab308" strokeWidth="2.5" />
+              <line x1="136" y1="30" x2="515" y2="30" stroke="rgba(234,179,8,0.35)" strokeWidth="1.2" />
+              <line x1="136" y1="94" x2="515" y2="94" stroke="rgba(234,179,8,0.35)" strokeWidth="1.2" />
+              <text
+                x="140"
+                y="67"
+                fill="url(#ouroGrad)"
+                fontFamily="Georgia, 'Times New Roman', serif"
+                fontSize="36"
+                fontWeight="700"
+                letterSpacing="3"
+              >
+                JAKSCIANE
+              </text>
+              <text
+                x="142"
+                y="87"
+                fill="#faf8f5"
+                fontFamily="'Segoe UI', sans-serif"
+                fontSize="13"
+                fontWeight="700"
+                letterSpacing="9"
+              >
+                IMÓVEIS
+              </text>
+            </svg>
+          </div>
 
           <a
             href={gerarLinkWhatsApp()}
