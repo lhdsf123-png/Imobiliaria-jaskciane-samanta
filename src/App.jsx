@@ -18,7 +18,8 @@ import {
   Share2,
   Copy,
   Check,
-  Search
+  Search,
+  Menu
 } from 'lucide-react';
 import { imoveis as imoveisIniciais } from './data/imoveis';
 import './App.css';
@@ -135,6 +136,7 @@ function comprimirImagem(arquivo, maxLargura = 800, qualidade = 0.68) {
 }
 
 function App() {
+  const nomeMarcaTopo = "Jaksciane Imóveis";
   const nome = "Jaksciane Samanta";
   const whatsapp = "5564993215532";
 
@@ -143,6 +145,7 @@ function App() {
   const [salvando, setSalvando] = useState(false);
 
   const [fotoPerfil, setFotoPerfil] = useState('');
+  const [menuAberto, setMenuAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('Todos');
   const [filtroBairro, setFiltroBairro] = useState('');
@@ -277,21 +280,23 @@ function App() {
   };
 
   useEffect(() => {
-    if (!imovelSelecionado) return;
-
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        fecharGaleria();
-      } else if (e.key === 'ArrowLeft') {
+        if (imovelSelecionado) {
+          fecharGaleria();
+        } else if (menuAberto) {
+          setMenuAberto(false);
+        }
+      } else if (imovelSelecionado && e.key === 'ArrowLeft') {
         fotoAnterior();
-      } else if (e.key === 'ArrowRight') {
+      } else if (imovelSelecionado && e.key === 'ArrowRight') {
         proximaFoto();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [imovelSelecionado]);
+  }, [imovelSelecionado, menuAberto]);
 
   const bairrosDisponiveis = Array.from(
     new Set(imoveis.map((item) => (item.bairro || '').trim()).filter(Boolean))
@@ -339,16 +344,18 @@ function App() {
     return true;
   });
 
-  const haFiltrosAtivos = Boolean(
-    busca.trim() ||
-    filtroBairro.trim() ||
-    filtroTipo !== 'Todos' ||
-    quartosMin > 0 ||
-    valorMin.trim() ||
-    valorMax.trim()
-  );
+  const quantidadeFiltrosAtivos = [
+    filtro !== 'Todos',
+    Boolean(busca.trim()),
+    Boolean(filtroBairro.trim()),
+    filtroTipo !== 'Todos',
+    quartosMin > 0,
+    Boolean(valorMin.trim()),
+    Boolean(valorMax.trim())
+  ].filter(Boolean).length;
 
   const limparFiltrosPesquisa = () => {
+    setFiltro('Todos');
     setBusca('');
     setFiltroBairro('');
     setFiltroTipo('Todos');
@@ -730,7 +737,195 @@ function App() {
 
   return (
     <div className="container">
-      {/* Cabeçalho Pessoal + Barra de Pesquisa e Filtros */}
+      {/* Barra superior fixa com o nome do site e botão dos 3 riscos */}
+      <nav className="topbar">
+        <div className="topbar-inner">
+          <button
+            type="button"
+            className="btn-menu-riscos"
+            onClick={() => setMenuAberto((prev) => !prev)}
+            aria-label="Abrir pesquisa e filtros"
+            aria-expanded={menuAberto}
+          >
+            <Menu size={22} />
+            {quantidadeFiltrosAtivos > 0 && (
+              <span className="badge-filtros">{quantidadeFiltrosAtivos}</span>
+            )}
+          </button>
+
+          <span className="topbar-marca">{nomeMarcaTopo}</span>
+
+          <a
+            href={gerarLinkWhatsApp()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="topbar-whatsapp"
+            title="Falar no WhatsApp"
+          >
+            <MessageCircle size={18} />
+          </a>
+        </div>
+      </nav>
+
+      {/* Aba lateral (Drawer) de Pesquisa e Filtros */}
+      {menuAberto && (
+        <div className="drawer-overlay" onClick={() => setMenuAberto(false)}>
+          <aside className="drawer-lateral" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div>
+                <h3>Pesquisa e Filtros</h3>
+                <p>Refine os imóveis disponíveis</p>
+              </div>
+              <button
+                type="button"
+                className="btn-fechar-drawer"
+                onClick={() => setMenuAberto(false)}
+                aria-label="Fechar aba de pesquisa"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="drawer-corpo">
+              <div className="filtro-campo">
+                <label htmlFor="drawer-busca">Palavra-chave</label>
+                <div className="barra-pesquisa-topo">
+                  <Search size={17} className="icone-pesquisa" />
+                  <input
+                    id="drawer-busca"
+                    type="text"
+                    placeholder="Título, bairro, descrição..."
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    autoFocus
+                  />
+                  {busca && (
+                    <button
+                      type="button"
+                      className="btn-limpar-busca"
+                      onClick={() => setBusca('')}
+                      title="Limpar pesquisa"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="filtro-campo">
+                <label>Finalidade</label>
+                <div className="drawer-pills">
+                  {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
+                    <button
+                      key={opcao}
+                      type="button"
+                      className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
+                      onClick={() => setFiltro(opcao)}
+                    >
+                      {opcao}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="drawer-bairro">Bairro</label>
+                <input
+                  id="drawer-bairro"
+                  type="text"
+                  list="lista-bairros"
+                  placeholder="Ex: Centro, Turista..."
+                  value={filtroBairro}
+                  onChange={(e) => setFiltroBairro(e.target.value)}
+                />
+                <datalist id="lista-bairros">
+                  {bairrosDisponiveis.map((bairro) => (
+                    <option key={bairro} value={bairro} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="drawer-tipo">Tipo de imóvel</label>
+                <select
+                  id="drawer-tipo"
+                  value={filtroTipo}
+                  onChange={(e) => setFiltroTipo(e.target.value)}
+                >
+                  <option value="Todos">Todos os tipos</option>
+                  <option value="Casa">Casa</option>
+                  <option value="Apartamento">Apartamento</option>
+                  <option value="Terreno">Terreno</option>
+                  <option value="Comercial">Comercial</option>
+                </select>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="drawer-quartos">Quartos (mínimo)</label>
+                <select
+                  id="drawer-quartos"
+                  value={filtroQuartos}
+                  onChange={(e) => setFiltroQuartos(e.target.value)}
+                >
+                  <option value="0">Qualquer quantidade</option>
+                  <option value="1">1+ quarto</option>
+                  <option value="2">2+ quartos</option>
+                  <option value="3">3+ quartos</option>
+                  <option value="4">4+ quartos</option>
+                </select>
+              </div>
+
+              <div className="drawer-valores-grid">
+                <div className="filtro-campo">
+                  <label htmlFor="drawer-min">Valor mín. (R$)</label>
+                  <input
+                    id="drawer-min"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="150.000"
+                    value={valorMin}
+                    onChange={(e) => setValorMin(e.target.value)}
+                  />
+                </div>
+
+                <div className="filtro-campo">
+                  <label htmlFor="drawer-max">Valor máx. (R$)</label>
+                  <input
+                    id="drawer-max"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="400.000"
+                    value={valorMax}
+                    onChange={(e) => setValorMax(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="drawer-footer">
+              {quantidadeFiltrosAtivos > 0 && (
+                <button
+                  type="button"
+                  className="btn-limpar-filtro"
+                  onClick={limparFiltrosPesquisa}
+                >
+                  Limpar filtros
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-aplicar-drawer"
+                onClick={() => setMenuAberto(false)}
+              >
+                Ver {imoveisFiltrados.length}{' '}
+                {imoveisFiltrados.length === 1 ? 'imóvel' : 'imóveis'}
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Cabeçalho Pessoal */}
       <header className="hero">
         <div className="hero-content animar-entrada">
           {fotoPerfil && (
@@ -753,129 +948,6 @@ function App() {
           >
             <MessageCircle size={20} /> Falar com Jaksciane
           </a>
-        </div>
-
-        <div className="hero-filtros-wrap animar-entrada">
-          {/* Filtros de Negócio */}
-          <div className="filtros">
-            {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
-              <button
-                key={opcao}
-                className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
-                onClick={() => setFiltro(opcao)}
-              >
-                {opcao}
-              </button>
-            ))}
-          </div>
-
-          {/* Barra de Pesquisa e Filtros Detalhados no Cabeçalho */}
-          <div className="filtro-pesquisa-box">
-            <div className="barra-pesquisa-topo">
-              <Search size={18} className="icone-pesquisa" />
-              <input
-                type="text"
-                placeholder="Pesquisar por título, bairro, descrição ou tipo..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
-              {busca && (
-                <button
-                  type="button"
-                  className="btn-limpar-busca"
-                  onClick={() => setBusca('')}
-                  title="Limpar pesquisa"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-
-            <div className="filtro-pesquisa-grid">
-              <div className="filtro-campo">
-                <label htmlFor="filtro-bairro">Bairro</label>
-                <input
-                  id="filtro-bairro"
-                  type="text"
-                  list="lista-bairros"
-                  placeholder="Ex: Centro, Turista..."
-                  value={filtroBairro}
-                  onChange={(e) => setFiltroBairro(e.target.value)}
-                />
-                <datalist id="lista-bairros">
-                  {bairrosDisponiveis.map((bairro) => (
-                    <option key={bairro} value={bairro} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="filtro-campo">
-                <label htmlFor="filtro-tipo">Tipo de imóvel</label>
-                <select
-                  id="filtro-tipo"
-                  value={filtroTipo}
-                  onChange={(e) => setFiltroTipo(e.target.value)}
-                >
-                  <option value="Todos">Todos os tipos</option>
-                  <option value="Casa">Casa</option>
-                  <option value="Apartamento">Apartamento</option>
-                  <option value="Terreno">Terreno</option>
-                  <option value="Comercial">Comercial</option>
-                </select>
-              </div>
-
-              <div className="filtro-campo">
-                <label htmlFor="filtro-quartos">Quartos (mínimo)</label>
-                <select
-                  id="filtro-quartos"
-                  value={filtroQuartos}
-                  onChange={(e) => setFiltroQuartos(e.target.value)}
-                >
-                  <option value="0">Qualquer quantidade</option>
-                  <option value="1">1+ quarto</option>
-                  <option value="2">2+ quartos</option>
-                  <option value="3">3+ quartos</option>
-                  <option value="4">4+ quartos</option>
-                </select>
-              </div>
-
-              <div className="filtro-campo">
-                <label htmlFor="filtro-min">Valor mínimo (R$)</label>
-                <input
-                  id="filtro-min"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Ex: 150.000"
-                  value={valorMin}
-                  onChange={(e) => setValorMin(e.target.value)}
-                />
-              </div>
-
-              <div className="filtro-campo">
-                <label htmlFor="filtro-max">Valor máximo (R$)</label>
-                <input
-                  id="filtro-max"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Ex: 400.000"
-                  value={valorMax}
-                  onChange={(e) => setValorMax(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {haFiltrosAtivos && (
-              <div className="filtro-acoes">
-                <button
-                  type="button"
-                  className="btn-limpar-filtro"
-                  onClick={limparFiltrosPesquisa}
-                >
-                  Limpar filtros
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </header>
 
@@ -1449,7 +1521,7 @@ function App() {
 
       {/* Rodapé */}
       <footer className="footer">
-        <p>© {new Date().getFullYear()} {nome} — Todos os direitos reservados.</p>
+        <p>© {new Date().getFullYear()} {nomeMarcaTopo} — Todos os direitos reservados.</p>
         {!isAdmin && (
           <button className="btn-link-admin" onClick={abrirModalLogin}>
             <Lock size={13} /> Área Admin
