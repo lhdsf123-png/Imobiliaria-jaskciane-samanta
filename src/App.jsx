@@ -730,7 +730,7 @@ function App() {
 
   return (
     <div className="container">
-      {/* Cabeçalho estilo Portal Imobiliário */}
+      {/* Cabeçalho Pessoal + Barra de Pesquisa e Filtros */}
       <header className="hero">
         <div className="hero-content animar-entrada">
           {fotoPerfil && (
@@ -753,6 +753,129 @@ function App() {
           >
             <MessageCircle size={20} /> Falar com Jaksciane
           </a>
+        </div>
+
+        <div className="hero-filtros-wrap animar-entrada">
+          {/* Filtros de Negócio */}
+          <div className="filtros">
+            {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
+              <button
+                key={opcao}
+                className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
+                onClick={() => setFiltro(opcao)}
+              >
+                {opcao}
+              </button>
+            ))}
+          </div>
+
+          {/* Barra de Pesquisa e Filtros Detalhados no Cabeçalho */}
+          <div className="filtro-pesquisa-box">
+            <div className="barra-pesquisa-topo">
+              <Search size={18} className="icone-pesquisa" />
+              <input
+                type="text"
+                placeholder="Pesquisar por título, bairro, descrição ou tipo..."
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+              {busca && (
+                <button
+                  type="button"
+                  className="btn-limpar-busca"
+                  onClick={() => setBusca('')}
+                  title="Limpar pesquisa"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            <div className="filtro-pesquisa-grid">
+              <div className="filtro-campo">
+                <label htmlFor="filtro-bairro">Bairro</label>
+                <input
+                  id="filtro-bairro"
+                  type="text"
+                  list="lista-bairros"
+                  placeholder="Ex: Centro, Turista..."
+                  value={filtroBairro}
+                  onChange={(e) => setFiltroBairro(e.target.value)}
+                />
+                <datalist id="lista-bairros">
+                  {bairrosDisponiveis.map((bairro) => (
+                    <option key={bairro} value={bairro} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="filtro-tipo">Tipo de imóvel</label>
+                <select
+                  id="filtro-tipo"
+                  value={filtroTipo}
+                  onChange={(e) => setFiltroTipo(e.target.value)}
+                >
+                  <option value="Todos">Todos os tipos</option>
+                  <option value="Casa">Casa</option>
+                  <option value="Apartamento">Apartamento</option>
+                  <option value="Terreno">Terreno</option>
+                  <option value="Comercial">Comercial</option>
+                </select>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="filtro-quartos">Quartos (mínimo)</label>
+                <select
+                  id="filtro-quartos"
+                  value={filtroQuartos}
+                  onChange={(e) => setFiltroQuartos(e.target.value)}
+                >
+                  <option value="0">Qualquer quantidade</option>
+                  <option value="1">1+ quarto</option>
+                  <option value="2">2+ quartos</option>
+                  <option value="3">3+ quartos</option>
+                  <option value="4">4+ quartos</option>
+                </select>
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="filtro-min">Valor mínimo (R$)</label>
+                <input
+                  id="filtro-min"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Ex: 150.000"
+                  value={valorMin}
+                  onChange={(e) => setValorMin(e.target.value)}
+                />
+              </div>
+
+              <div className="filtro-campo">
+                <label htmlFor="filtro-max">Valor máximo (R$)</label>
+                <input
+                  id="filtro-max"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Ex: 400.000"
+                  value={valorMax}
+                  onChange={(e) => setValorMax(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {haFiltrosAtivos && (
+              <div className="filtro-acoes">
+                <button
+                  type="button"
+                  className="btn-limpar-filtro"
+                  onClick={limparFiltrosPesquisa}
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -986,138 +1109,9 @@ function App() {
           </section>
         )}
 
-        {/* Abas Comprar / Alugar / Todos */}
-        <div className="filtros">
-          {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
-            <button
-              key={opcao}
-              className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
-              onClick={() => setFiltro(opcao)}
-            >
-              {opcao === 'Venda' ? 'Comprar' : opcao}
-            </button>
-          ))}
-        </div>
-
-        {/* Barra de Pesquisa e Filtros Detalhados */}
-        <div className="filtro-pesquisa-box">
-          <div className="barra-pesquisa-topo">
-            <Search size={18} className="icone-pesquisa" />
-            <input
-              type="text"
-              placeholder="Pesquisar por título, bairro, descrição ou tipo..."
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-            {busca && (
-              <button
-                type="button"
-                className="btn-limpar-busca"
-                onClick={() => setBusca('')}
-                title="Limpar pesquisa"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          <div className="filtro-pesquisa-grid">
-            <div className="filtro-campo">
-              <label htmlFor="filtro-bairro">Bairro</label>
-              <input
-                id="filtro-bairro"
-                type="text"
-                list="lista-bairros"
-                placeholder="Ex: Centro, Turista..."
-                value={filtroBairro}
-                onChange={(e) => setFiltroBairro(e.target.value)}
-              />
-              <datalist id="lista-bairros">
-                {bairrosDisponiveis.map((bairro) => (
-                  <option key={bairro} value={bairro} />
-                ))}
-              </datalist>
-            </div>
-
-            <div className="filtro-campo">
-              <label htmlFor="filtro-tipo">Tipo de imóvel</label>
-              <select
-                id="filtro-tipo"
-                value={filtroTipo}
-                onChange={(e) => setFiltroTipo(e.target.value)}
-              >
-                <option value="Todos">Todos os tipos</option>
-                <option value="Casa">Casa</option>
-                <option value="Apartamento">Apartamento</option>
-                <option value="Terreno">Terreno</option>
-                <option value="Comercial">Comercial</option>
-              </select>
-            </div>
-
-            <div className="filtro-campo">
-              <label htmlFor="filtro-quartos">Quartos (mínimo)</label>
-              <select
-                id="filtro-quartos"
-                value={filtroQuartos}
-                onChange={(e) => setFiltroQuartos(e.target.value)}
-              >
-                <option value="0">Qualquer quantidade</option>
-                <option value="1">1+ quarto</option>
-                <option value="2">2+ quartos</option>
-                <option value="3">3+ quartos</option>
-                <option value="4">4+ quartos</option>
-              </select>
-            </div>
-
-            <div className="filtro-campo">
-              <label htmlFor="filtro-min">Valor mínimo (R$)</label>
-              <input
-                id="filtro-min"
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 150.000"
-                value={valorMin}
-                onChange={(e) => setValorMin(e.target.value)}
-              />
-            </div>
-
-            <div className="filtro-campo">
-              <label htmlFor="filtro-max">Valor máximo (R$)</label>
-              <input
-                id="filtro-max"
-                type="text"
-                inputMode="numeric"
-                placeholder="Ex: 400.000"
-                value={valorMax}
-                onChange={(e) => setValorMax(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {haFiltrosAtivos && (
-            <div className="filtro-acoes">
-              <button
-                type="button"
-                className="btn-limpar-filtro"
-                onClick={limparFiltrosPesquisa}
-              >
-                Limpar filtros
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Contador de imóveis */}
-        {!carregando && (
-          <p className="contador-resultados">
-            Exibindo {imoveisFiltrados.length}{' '}
-            {imoveisFiltrados.length === 1 ? 'imóvel' : 'imóveis'}
-          </p>
-        )}
-
         {/* Lista de Imóveis */}
         {carregando ? (
-          <p className="sem-resultados">
+          <p style={{ textAlign: 'center', color: '#57534e', padding: '1.5rem' }}>
             Carregando imóveis...
           </p>
         ) : imoveisFiltrados.length === 0 ? (
@@ -1132,7 +1126,7 @@ function App() {
                 <article
                   key={imovel.id}
                   className="card card-clicavel"
-                  style={{ animationDelay: `${index * 0.05}s` }}
+                  style={{ animationDelay: `${index * 0.06}s` }}
                   onClick={() => abrirGaleria(imovel)}
                 >
                   <div className="card-imagem" title="Clique para ver o carrossel de fotos">
@@ -1160,8 +1154,8 @@ function App() {
                   </div>
 
                   <div className="card-body">
-                    <p className="preco">{imovel.preco}</p>
                     <h2>{imovel.titulo}</h2>
+                    <p className="preco">{imovel.preco}</p>
                     <p className="bairro">
                       <MapPin size={15} /> {imovel.bairro}
                     </p>
