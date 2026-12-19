@@ -18,8 +18,7 @@ import {
   Share2,
   Copy,
   Check,
-  Search,
-  Menu
+  Search
 } from 'lucide-react';
 import { imoveis as imoveisIniciais } from './data/imoveis';
 import './App.css';
@@ -740,7 +739,7 @@ function App() {
 
   return (
     <div className="container">
-      {/* Barra superior fixa com logo em arte e botão dos 3 riscos */}
+      {/* Barra superior fixa com logo em arte e botão de lupa */}
       <nav className="topbar">
         <div className="topbar-inner">
           <button
@@ -750,7 +749,7 @@ function App() {
             aria-label="Abrir pesquisa e filtros"
             aria-expanded={menuAberto}
           >
-            <Menu size={22} />
+            <Search size={22} />
             {quantidadeFiltrosAtivos > 0 && (
               <span className="badge-filtros">{quantidadeFiltrosAtivos}</span>
             )}
