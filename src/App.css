@@ -268,23 +268,25 @@ body {
 .hero {
   position: relative;
   background-color: #1c1815;
-  background-image:
-    radial-gradient(circle at 80% 18%, rgba(234, 179, 8, 0.22), transparent 42%),
-    radial-gradient(circle at 18% 85%, rgba(180, 83, 9, 0.24), transparent 48%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(135deg, #292420 0%, #171411 100%);
-  background-size:
-    100% 100%,
-    100% 100%,
-    24px 24px,
-    24px 24px,
-    100% 100%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   color: #faf8f5;
   padding: 3.2rem 1.25rem 3.4rem;
   text-align: center;
   border-bottom: 2px solid rgba(234, 179, 8, 0.35);
   box-shadow: 0 14px 36px rgba(28, 25, 23, 0.22);
+  overflow: hidden;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(234, 179, 8, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(23, 20, 17, 0.72) 0%, rgba(28, 24, 21, 0.88) 100%);
+  z-index: 0;
 }
 
 .hero-content {
@@ -690,6 +692,14 @@ body {
   margin-top: 2.5rem;
   border-top: 1px solid rgba(41, 37, 36, 0.08);
   background: rgba(255, 252, 246, 0.65);
+}
+
+.footer-creci {
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #78716c;
+  letter-spacing: 0.04em;
 }
 
 /* Painel Admin */
