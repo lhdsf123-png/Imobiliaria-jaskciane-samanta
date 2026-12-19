@@ -304,6 +304,12 @@ function App() {
     new Set(imoveis.map((item) => (item.bairro || '').trim()).filter(Boolean))
   ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
+  const contagensNegocio = {
+    Todos: imoveis.length,
+    Venda: imoveis.filter((item) => item.negocio === 'Venda').length,
+    Aluguel: imoveis.filter((item) => item.negocio === 'Aluguel').length
+  };
+
   const termoBusca = normalizarTexto(busca);
   const bairroBusca = normalizarTexto(filtroBairro);
   const minNum = valorMin.trim() ? extrairValorNumerico(valorMin) : null;
@@ -868,7 +874,7 @@ function App() {
                       className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
                       onClick={() => setFiltro(opcao)}
                     >
-                      {opcao}
+                      {opcao} ({contagensNegocio[opcao]})
                     </button>
                   ))}
                 </div>
@@ -1001,6 +1007,22 @@ function App() {
       </header>
 
       <main className="main">
+        {/* Botões rápidos de finalidade */}
+        <div className="filtros-rapidos" role="tablist" aria-label="Filtrar por finalidade">
+          {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
+            <button
+              key={opcao}
+              type="button"
+              role="tab"
+              aria-selected={filtro === opcao}
+              className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
+              onClick={() => setFiltro(opcao)}
+            >
+              {opcao} ({contagensNegocio[opcao]})
+            </button>
+          ))}
+        </div>
+
         {/* PAINEL ADMIN */}
         {isAdmin && (
           <section className="admin-panel animar-entrada">
