@@ -730,7 +730,7 @@ function App() {
 
   return (
     <div className="container">
-      {/* Cabeçalho Pessoal */}
+      {/* Cabeçalho estilo Portal Imobiliário */}
       <header className="hero">
         <div className="hero-content animar-entrada">
           {fotoPerfil && (
@@ -986,7 +986,7 @@ function App() {
           </section>
         )}
 
-        {/* Filtros de Negócio */}
+        {/* Abas Comprar / Alugar / Todos */}
         <div className="filtros">
           {['Todos', 'Venda', 'Aluguel'].map((opcao) => (
             <button
@@ -994,7 +994,7 @@ function App() {
               className={`btn-filtro ${filtro === opcao ? 'ativo' : ''}`}
               onClick={() => setFiltro(opcao)}
             >
-              {opcao}
+              {opcao === 'Venda' ? 'Comprar' : opcao}
             </button>
           ))}
         </div>
@@ -1107,9 +1107,17 @@ function App() {
           )}
         </div>
 
+        {/* Contador de imóveis */}
+        {!carregando && (
+          <p className="contador-resultados">
+            Exibindo {imoveisFiltrados.length}{' '}
+            {imoveisFiltrados.length === 1 ? 'imóvel' : 'imóveis'}
+          </p>
+        )}
+
         {/* Lista de Imóveis */}
         {carregando ? (
-          <p style={{ textAlign: 'center', color: '#57534e', padding: '1.5rem' }}>
+          <p className="sem-resultados">
             Carregando imóveis...
           </p>
         ) : imoveisFiltrados.length === 0 ? (
@@ -1124,7 +1132,7 @@ function App() {
                 <article
                   key={imovel.id}
                   className="card card-clicavel"
-                  style={{ animationDelay: `${index * 0.06}s` }}
+                  style={{ animationDelay: `${index * 0.05}s` }}
                   onClick={() => abrirGaleria(imovel)}
                 >
                   <div className="card-imagem" title="Clique para ver o carrossel de fotos">
@@ -1152,8 +1160,8 @@ function App() {
                   </div>
 
                   <div className="card-body">
-                    <h2>{imovel.titulo}</h2>
                     <p className="preco">{imovel.preco}</p>
+                    <h2>{imovel.titulo}</h2>
                     <p className="bairro">
                       <MapPin size={15} /> {imovel.bairro}
                     </p>
