@@ -27,6 +27,9 @@ import './App.css';
 const FOTO_PADRAO =
   "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80";
 
+const FUNDO_HERO_IMOVEL =
+  "https://blog.archtrends.com/wp-content/uploads/2018/04/fachadas-modernas-1.jpg";
+
 function normalizarImoveis(lista) {
   return (lista || []).map((item) => ({
     ...item,
@@ -969,8 +972,11 @@ function App() {
         </div>
       )}
 
-      {/* Cabeçalho Pessoal */}
-      <header className="hero">
+      {/* Cabeçalho Pessoal com fundo de imóvel */}
+      <header
+        className="hero"
+        style={{ backgroundImage: `url(${FUNDO_HERO_IMOVEL})` }}
+      >
         <div className="hero-content animar-entrada">
           {fotoPerfil && (
             <img
@@ -1566,6 +1572,7 @@ function App() {
       {/* Rodapé */}
       <footer className="footer">
         <p>© {new Date().getFullYear()} {nomeMarcaTopo} — Todos os direitos reservados.</p>
+        <p className="footer-creci">CRECI GO -32657</p>
         {!isAdmin && (
           <button className="btn-link-admin" onClick={abrirModalLogin}>
             <Lock size={13} /> Área Admin
