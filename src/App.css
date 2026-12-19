@@ -77,7 +77,7 @@ body {
   animation: fadeInUp 0.55s ease both;
 }
 
-/* Barra superior fixa (Jaksciane Imóveis + 3 riscos) */
+/* Barra superior fixa (Logo SVG em arte + 3 riscos) */
 .topbar {
   position: sticky;
   top: 0;
@@ -91,7 +91,7 @@ body {
 .topbar-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -105,6 +105,7 @@ body {
   justify-content: center;
   width: 42px;
   height: 42px;
+  flex-shrink: 0;
   border-radius: 10px;
   border: 1px solid rgba(234, 179, 8, 0.35);
   background: rgba(255, 253, 249, 0.08);
@@ -135,14 +136,19 @@ body {
   justify-content: center;
 }
 
-.topbar-marca {
-  color: #faf8f5;
-  font-size: 1.08rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-align: center;
-  overflow-wrap: anywhere;
+.art-logo-jaksciane {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.art-svg {
+  height: 44px;
+  width: auto;
+  max-width: 100%;
+  filter: drop-shadow(0 2px 8px rgba(234, 179, 8, 0.25));
 }
 
 .topbar-whatsapp {
@@ -151,6 +157,7 @@ body {
   justify-content: center;
   width: 42px;
   height: 42px;
+  flex-shrink: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, #22c55e, #16a34a);
   color: #ffffff;
@@ -1387,8 +1394,8 @@ body {
     background-attachment: scroll;
   }
 
-  .topbar-marca {
-    font-size: 0.95rem;
+  .art-svg {
+    height: 36px;
   }
 
   .hero {
