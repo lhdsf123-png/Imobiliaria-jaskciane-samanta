@@ -1,142 +1,209 @@
-import pg from 'pg';
-import { verificarTokenAdmin } from './auth.js';
+import { neon } from '@neondatabase/serverless';
+import crypto from 'crypto';
 
-const { Pool } = pg;
+const sql = neon(process.env.DATABASE_URL);
 
-function obterConnectionString() {
-  const candidatas = [
-    process.env.NEON_IMOVEIS_POSTGRES_URL,
-    process.env.NEON_IMOVEIS_DATABASE_URL,
-    process.env.POSTGRES_URL,
-    process.env.DATABASE_URL
-  ];
+function verificarTokenAdmin(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
-  const direta = candidatas.find((valor) => typeof valor === 'string' && valor.trim().length > 0);
-  if (direta) return direta.trim();
+  if (!token) return false;
 
-  const chavePrefixada = Object.keys(process.env).find(
-    (chave) =>
-      chave.startsWith('NEON_IMOVEIS_') &&
-      (chave.endsWith('_POSTGRES_URL') || chave.endsWith('_DATABASE_URL')) &&
-      !chave.endsWith('_NO_SSL')
-  );
+  const segredo = process.env.ADMIN_TOKEN_SECRET || process.env.DATABASE_URL || '';
+  if (!segredo) return false;
 
-  if (chavePrefixada && process.env[chavePrefixada]) {
-    return process.env[chavePrefixada].trim();
-  }
+  const partes = token.split('.');
+  if (partes.length !== 2) return false;
 
-  const chaveGenerica = Object.keys(process.env).find(
-    (chave) =>
-      (chave.endsWith('_POSTGRES_URL') || chave.endsWith('_DATABASE_URL')) &&
-      !chave.endsWith('_NO_SSL')
-  );
+  const [payloadB64, assinatura] = partes;
+  const assinaturaEsperada = crypto
+    .createHmac('sha256', segredo)
+    .update(payloadB64)
+    .digest('base64url');
 
-  return chaveGenerica ? process.env[chaveGenerica].trim() : '';
-}
-
-const connectionString = obterConnectionString();
-
-const pool = connectionString
-  ? new Pool({
-      connectionString,
-      ssl: { rejectUnauthorized: false }
-    })
-  : null;
-
-async function autorizarAdmin(req) {
-  const consulta = await pool.query(
-    "SELECT valor FROM config_site WHERE chave = 'senha_admin_hash' LIMIT 1"
-  );
-  const hashSalvo = consulta.rows[0]?.valor || '';
-  return verificarTokenAdmin(req, hashSalvo);
-}
-
-export default async function handler(req, res) {
-  if (!pool) {
-    return res.status(500).json({
-      error: 'Nenhuma variável de conexão PostgreSQL encontrada na Vercel.'
-    });
+  const a = Buffer.from(assinatura);
+  const b = Buffer.from(assinaturaEsperada);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return false;
   }
 
   try {
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!payload?.exp || Date.now() > Number(payload.exp)) return false;
+    return payload?.role === 'admin';
+  } catch {
+    return false;
+  }
+}
+
+async function garantirTabelaImoveis() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS imoveis (
+      id BIGINT PRIMARY KEY,
+      titulo TEXT NOT NULL,
+      tipo TEXT NOT NULL DEFAULT 'Casa',
+      negocio TEXT NOT NULL DEFAULT 'Venda',
+      preco TEXT NOT NULL,
+      bairro TEXT NOT NULL,
+      quartos INTEGER NOT NULL DEFAULT 0,
+      banheiros INTEGER NOT NULL DEFAULT 0,
+      area TEXT NOT NULL DEFAULT '',
+      descricao TEXT NOT NULL DEFAULT '',
+      imagens JSONB NOT NULL DEFAULT '[]'::jsonb,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+}
+
+function normalizarLinha(row) {
+  let imagens = [];
+  if (Array.isArray(row.imagens)) {
+    imagens = row.imagens;
+  } else if (typeof row.imagens === 'string') {
+    try {
+      const parsed = JSON.parse(row.imagens);
+      imagens = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      imagens = [];
+    }
+  }
+
+  return {
+    id: Number(row.id),
+    titulo: row.titulo,
+    tipo: row.tipo,
+    negocio: row.negocio,
+    preco: row.preco,
+    bairro: row.bairro,
+    quartos: Number(row.quartos) || 0,
+    banheiros: Number(row.banheiros) || 0,
+    area: row.area || '',
+    descricao: row.descricao || '',
+    imagens
+  };
+}
+
+export default async function handler(req, res) {
+  try {
+    await garantirTabelaImoveis();
+
     if (req.method === 'GET') {
-      const result = await pool.query(
-        'SELECT id, titulo, tipo, negocio, preco, bairro, quartos, banheiros, area, descricao, imagens FROM imoveis ORDER BY id DESC'
-      );
-      return res.status(200).json(result.rows);
+      const rows = await sql`
+        SELECT *
+        FROM imoveis
+        ORDER BY id DESC
+      `;
+      return res.status(200).json(rows.map(normalizarLinha));
+    }
+
+    if (!verificarTokenAdmin(req)) {
+      return res.status(401).json({ error: 'Não autorizado. Faça login no Painel Admin.' });
     }
 
     if (req.method === 'POST') {
-      const autorizado = await autorizarAdmin(req);
-      if (!autorizado) {
-        return res.status(401).json({ error: 'Acesso não autorizado. Faça login no Painel Admin.' });
+      const body = req.body || {};
+      const id = Number(body.id) || Date.now();
+      const titulo = String(body.titulo || '').trim();
+      const tipo = String(body.tipo || 'Casa').trim();
+      const negocio = String(body.negocio || 'Venda').trim();
+      const preco = String(body.preco || '').trim();
+      const bairro = String(body.bairro || '').trim();
+      const quartos = Number(body.quartos) || 0;
+      const banheiros = Number(body.banheiros) || 0;
+      const area = String(body.area || '').trim();
+      // Preserva exatamente os \n digitados pela corretora (sem achatar em 1 linha)
+      const descricao = String(body.descricao ?? '');
+      const imagens = Array.isArray(body.imagens) ? body.imagens : [];
+
+      if (!titulo || !preco || !bairro) {
+        return res.status(400).json({ error: 'Título, valor e bairro são obrigatórios.' });
       }
 
-      const {
-        id,
-        titulo,
-        tipo,
-        negocio,
-        preco,
-        bairro,
-        quartos = 0,
-        banheiros = 0,
-        area,
-        descricao,
-        imagens = []
-      } = req.body || {};
+      const [inserido] = await sql`
+        INSERT INTO imoveis (
+          id, titulo, tipo, negocio, preco, bairro, quartos, banheiros, area, descricao, imagens
+        )
+        VALUES (
+          ${id}, ${titulo}, ${tipo}, ${negocio}, ${preco}, ${bairro},
+          ${quartos}, ${banheiros}, ${area}, ${descricao}, ${JSON.stringify(imagens)}::jsonb
+        )
+        RETURNING *
+      `;
 
-      if (!titulo || !preco || !bairro || !area || !descricao) {
-        return res.status(400).json({ error: 'Campos obrigatórios não preenchidos.' });
+      return res.status(201).json(normalizarLinha(inserido));
+    }
+
+    if (req.method === 'PUT') {
+      const body = req.body || {};
+      const id = Number(body.id);
+
+      if (!id) {
+        return res.status(400).json({ error: 'ID do imóvel não informado.' });
       }
 
-      const novoId = Number(id) || Date.now();
-      const listaImagens = Array.isArray(imagens) ? imagens : [];
+      const titulo = String(body.titulo || '').trim();
+      const tipo = String(body.tipo || 'Casa').trim();
+      const negocio = String(body.negocio || 'Venda').trim();
+      const preco = String(body.preco || '').trim();
+      const bairro = String(body.bairro || '').trim();
+      const quartos = Number(body.quartos) || 0;
+      const banheiros = Number(body.banheiros) || 0;
+      const area = String(body.area || '').trim();
+      const descricao = String(body.descricao ?? '');
+      const imagens = Array.isArray(body.imagens) ? body.imagens : [];
 
-      const insert = await pool.query(
-        `INSERT INTO imoveis
-          (id, titulo, tipo, negocio, preco, bairro, quartos, banheiros, area, descricao, imagens)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
-         RETURNING id, titulo, tipo, negocio, preco, bairro, quartos, banheiros, area, descricao, imagens`,
-        [
-          novoId,
-          titulo,
-          tipo || 'Casa',
-          negocio || 'Venda',
-          preco,
-          bairro,
-          Number(quartos) || 0,
-          Number(banheiros) || 0,
-          area,
-          descricao,
-          JSON.stringify(listaImagens)
-        ]
-      );
+      if (!titulo || !preco || !bairro) {
+        return res.status(400).json({ error: 'Título, valor e bairro são obrigatórios.' });
+      }
 
-      return res.status(201).json(insert.rows[0]);
+      const [atualizado] = await sql`
+        UPDATE imoveis
+        SET
+          titulo = ${titulo},
+          tipo = ${tipo},
+          negocio = ${negocio},
+          preco = ${preco},
+          bairro = ${bairro},
+          quartos = ${quartos},
+          banheiros = ${banheiros},
+          area = ${area},
+          descricao = ${descricao},
+          imagens = ${JSON.stringify(imagens)}::jsonb
+        WHERE id = ${id}
+        RETURNING *
+      `;
+
+      if (!atualizado) {
+        return res.status(404).json({ error: 'Imóvel não encontrado.' });
+      }
+
+      return res.status(200).json(normalizarLinha(atualizado));
     }
 
     if (req.method === 'DELETE') {
-      const autorizado = await autorizarAdmin(req);
-      if (!autorizado) {
-        return res.status(401).json({ error: 'Acesso não autorizado. Faça login no Painel Admin.' });
-      }
+      const id = Number(req.query?.id ?? req.body?.id);
 
-      const id = Number(req.query?.id || req.body?.id);
       if (!id) {
-        return res.status(400).json({ error: 'ID do imóvel inválido.' });
+        return res.status(400).json({ error: 'ID do imóvel não informado.' });
       }
 
-      await pool.query('DELETE FROM imoveis WHERE id = $1', [id]);
-      return res.status(200).json({ ok: true });
+      const removidos = await sql`
+        DELETE FROM imoveis
+        WHERE id = ${id}
+        RETURNING id
+      `;
+
+      if (removidos.length === 0) {
+        return res.status(404).json({ error: 'Imóvel não encontrado.' });
+      }
+
+      return res.status(200).json({ ok: true, id });
     }
 
-    res.setHeader('Allow', 'GET, POST, DELETE');
+    res.setHeader('Allow', 'GET, POST, PUT, DELETE');
     return res.status(405).json({ error: 'Método não permitido.' });
   } catch (err) {
     console.error('Erro em /api/imoveis:', err);
-    return res.status(500).json({
-      error: `Erro no banco Neon: ${err.message}`
-    });
+    return res.status(500).json({ error: 'Erro interno ao processar imóveis no Neon.' });
   }
 }
