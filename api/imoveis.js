@@ -116,6 +116,74 @@ export default async function handler(req, res) {
       return res.status(201).json(insert.rows[0]);
     }
 
+    if (req.method === 'PUT') {
+      const autorizado = await autorizarAdmin(req);
+      if (!autorizado) {
+        return res.status(401).json({ error: 'Acesso não autorizado. Faça login no Painel Admin.' });
+      }
+
+      const {
+        id,
+        titulo,
+        tipo,
+        negocio,
+        preco,
+        bairro,
+        quartos = 0,
+        banheiros = 0,
+        area,
+        descricao,
+        imagens = []
+      } = req.body || {};
+
+      const idImovel = Number(id);
+      if (!idImovel) {
+        return res.status(400).json({ error: 'ID do imóvel inválido.' });
+      }
+
+      if (!titulo || !preco || !bairro || !area || !descricao) {
+        return res.status(400).json({ error: 'Campos obrigatórios não preenchidos.' });
+      }
+
+      const listaImagens = Array.isArray(imagens) ? imagens : [];
+
+      const update = await pool.query(
+        `UPDATE imoveis
+         SET
+           titulo = $1,
+           tipo = $2,
+           negocio = $3,
+           preco = $4,
+           bairro = $5,
+           quartos = $6,
+           banheiros = $7,
+           area = $8,
+           descricao = $9,
+           imagens = $10::jsonb
+         WHERE id = $11
+         RETURNING id, titulo, tipo, negocio, preco, bairro, quartos, banheiros, area, descricao, imagens`,
+        [
+          titulo,
+          tipo || 'Casa',
+          negocio || 'Venda',
+          preco,
+          bairro,
+          Number(quartos) || 0,
+          Number(banheiros) || 0,
+          area,
+          descricao,
+          JSON.stringify(listaImagens),
+          idImovel
+        ]
+      );
+
+      if (update.rows.length === 0) {
+        return res.status(404).json({ error: 'Imóvel não encontrado.' });
+      }
+
+      return res.status(200).json(update.rows[0]);
+    }
+
     if (req.method === 'DELETE') {
       const autorizado = await autorizarAdmin(req);
       if (!autorizado) {
@@ -131,7 +199,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    res.setHeader('Allow', 'GET, POST, DELETE');
+    res.setHeader('Allow', 'GET, POST, PUT, DELETE');
     return res.status(405).json({ error: 'Método não permitido.' });
   } catch (err) {
     console.error('Erro em /api/imoveis:', err);
