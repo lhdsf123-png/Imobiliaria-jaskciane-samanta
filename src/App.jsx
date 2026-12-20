@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Lock,
   Trash2,
+  Pencil,
   Plus,
   X,
   LogOut,
@@ -145,6 +146,7 @@ function App() {
   const [imoveis, setImoveis] = useState(() => normalizarImoveis(imoveisIniciais));
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [editandoId, setEditandoId] = useState(null);
 
   const [fotoPerfil, setFotoPerfil] = useState('');
   const [menuAberto, setMenuAberto] = useState(false);
@@ -201,6 +203,7 @@ function App() {
     } else {
       setTokenAdmin('');
       setIsAdmin(false);
+      setEditandoId(null);
       sessionStorage.removeItem('token_admin');
     }
   };
@@ -531,6 +534,47 @@ function App() {
     setFotosUpload((prev) => prev.filter((_, idx) => idx !== indexRemover));
   };
 
+  const iniciarEdicao = (e, imovel) => {
+    e.stopPropagation();
+    setEditandoId(imovel.id);
+    setNovoImovel({
+      titulo: imovel.titulo || '',
+      tipo: imovel.tipo || 'Casa',
+      negocio: imovel.negocio || 'Venda',
+      preco: imovel.preco || '',
+      bairro: imovel.bairro || '',
+      quartos: imovel.quartos || 0,
+      banheiros: imovel.banheiros || 0,
+      area: imovel.area || '',
+      descricao: imovel.descricao || ''
+    });
+
+    const fotos = Array.isArray(imovel.imagens) ? imovel.imagens : [];
+    const uploads = fotos.filter((src) => src.startsWith('data:'));
+    const links = fotos.filter((src) => !src.startsWith('data:'));
+    setFotosUpload(uploads);
+    setLinksFotosTexto(links.join('\n'));
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelarEdicao = () => {
+    setEditandoId(null);
+    setNovoImovel({
+      titulo: '',
+      tipo: 'Casa',
+      negocio: 'Venda',
+      preco: '',
+      bairro: '',
+      quartos: 0,
+      banheiros: 0,
+      area: '',
+      descricao: ''
+    });
+    setLinksFotosTexto('');
+    setFotosUpload([]);
+  };
+
   const abrirModalLogin = async () => {
     setSenhaDigitada('');
     setNovaSenha('');
@@ -655,10 +699,11 @@ function App() {
       .filter(Boolean);
 
     const todasFotos = [...fotosUpload, ...linksDigitados];
+    const estaEditando = editandoId !== null;
 
     const item = {
       ...novoImovel,
-      id: Date.now(),
+      id: estaEditando ? editandoId : Date.now(),
       quartos: Number(novoImovel.quartos) || 0,
       banheiros: Number(novoImovel.banheiros) || 0,
       imagens: todasFotos.length > 0 ? todasFotos : [FOTO_PADRAO]
@@ -667,7 +712,7 @@ function App() {
     setSalvando(true);
     try {
       const resp = await fetch('/api/imoveis', {
-        method: 'POST',
+        method: estaEditando ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(tokenAdmin ? { Authorization: `Bearer ${tokenAdmin}` } : {})
@@ -687,20 +732,20 @@ function App() {
         return;
       }
 
-      setImoveis((prev) => [normalizarImoveis([dados])[0], ...prev]);
-      setNovoImovel({
-        titulo: '',
-        tipo: 'Casa',
-        negocio: 'Venda',
-        preco: '',
-        bairro: '',
-        quartos: 0,
-        banheiros: 0,
-        area: '',
-        descricao: ''
-      });
-      setLinksFotosTexto('');
-      setFotosUpload([]);
+      const imovelNormalizado = normalizarImoveis([dados])[0];
+
+      if (estaEditando) {
+        setImoveis((prev) =>
+          prev.map((atual) => (atual.id === editandoId ? imovelNormalizado : atual))
+        );
+        if (imovelSelecionado?.id === editandoId) {
+          setImovelSelecionado(imovelNormalizado);
+        }
+      } else {
+        setImoveis((prev) => [imovelNormalizado, ...prev]);
+      }
+
+      cancelarEdicao();
     } catch (err) {
       alert(`Erro de conexão ao salvar o imóvel: ${err.message}`);
     } finally {
@@ -732,6 +777,9 @@ function App() {
       }
 
       setImoveis((prev) => prev.filter((item) => item.id !== id));
+      if (editandoId === id) {
+        cancelarEdicao();
+      }
       if (imovelSelecionado?.id === id) {
         fecharGaleria();
       }
@@ -1027,7 +1075,12 @@ function App() {
         {isAdmin && (
           <section className="admin-panel animar-entrada">
             <div className="admin-header">
-              <h2><Lock size={20} /> Painel Admin — Cadastrar Imóvel</h2>
+              <h2>
+                <Lock size={20} />{' '}
+                {editandoId
+                  ? 'Painel Admin — Editar Imóvel'
+                  : 'Painel Admin — Cadastrar Imóvel'}
+              </h2>
               <button className="btn-sair" onClick={() => salvarSessaoAdmin('')}>
                 <LogOut size={16} /> Sair
               </button>
@@ -1245,9 +1298,26 @@ function App() {
                 />
               </div>
 
-              <button type="submit" className="btn-adicionar" disabled={salvando}>
-                <Plus size={18} /> {salvando ? 'Publicando...' : 'Publicar Imóvel'}
-              </button>
+              <div className="acoes-form-admin">
+                <button type="submit" className="btn-adicionar" disabled={salvando}>
+                  {editandoId ? <Check size={18} /> : <Plus size={18} />}
+                  {salvando
+                    ? 'Salvando...'
+                    : editandoId
+                    ? 'Salvar alterações'
+                    : 'Publicar Imóvel'}
+                </button>
+                {editandoId && (
+                  <button
+                    type="button"
+                    className="btn-cancelar-edicao"
+                    onClick={cancelarEdicao}
+                    disabled={salvando}
+                  >
+                    Cancelar edição
+                  </button>
+                )}
+              </div>
             </form>
           </section>
         )}
@@ -1282,17 +1352,27 @@ function App() {
                       <Images size={13} /> {fotos.length} {fotos.length === 1 ? 'foto' : 'fotos'}
                     </span>
                     {isAdmin && (
-                      <button
-                        type="button"
-                        className="btn-excluir"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          excluirImovel(imovel.id);
-                        }}
-                        title="Excluir imóvel"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="admin-card-acoes">
+                        <button
+                          type="button"
+                          className="btn-editar"
+                          onClick={(e) => iniciarEdicao(e, imovel)}
+                          title="Editar imóvel"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-excluir"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            excluirImovel(imovel.id);
+                          }}
+                          title="Excluir imóvel"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     )}
                   </div>
 
