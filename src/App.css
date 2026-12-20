@@ -578,6 +578,34 @@ body {
   gap: 5px;
 }
 
+.admin-card-acoes {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.btn-editar {
+  background: #eab308;
+  color: #1c1815;
+  border: none;
+  padding: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(234, 179, 8, 0.35);
+}
+
+.btn-editar:hover {
+  background: #ca8a04;
+}
+
 .card-body {
   padding: 1.25rem;
   display: flex;
@@ -948,6 +976,16 @@ body {
   cursor: pointer;
 }
 
+.acoes-form-admin {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.acoes-form-admin .btn-adicionar {
+  flex: 1;
+}
+
 .btn-adicionar {
   display: flex;
   justify-content: center;
@@ -976,11 +1014,18 @@ body {
   cursor: not-allowed;
 }
 
+.btn-cancelar-edicao {
+  min-height: 46px;
+  padding: 0 1.25rem;
+  border-radius: 10px;
+  border: 1px solid #dfd3be;
+  background: #faf7f2;
+  color: #44403c;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .btn-excluir {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 3;
   background: #ef4444;
   color: white;
   border: none;
